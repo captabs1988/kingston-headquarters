@@ -2,8 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<!-- No viewport-fit=cover on purpose: the apps inside would add the notch gap a second time -->
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#08211d">
 <meta name="mobile-web-app-capable" content="yes">
@@ -13,163 +12,361 @@
 <link rel="icon" href="icon.png">
 <title>Terminal Kingston Headquarters</title>
 <style>
+/* Headquarters is only the frame. Each button shows the live app from its own repo, so nothing is copied here. */
 @font-face{font-family:'Barlow Condensed';font-weight:600;font-display:swap;src:url(barlow-condensed-latin-600-normal.woff2) format('woff2')}
 @font-face{font-family:'Barlow Condensed';font-weight:700;font-display:swap;src:url(barlow-condensed-latin-700-normal.woff2) format('woff2')}
-/* Headquarters is only the frame. Each tab shows the live app from its own repo, so nothing is copied here. */
-:root{color-scheme:light dark;--bar:#08211d;--red:#e0432b;--bg:light-dark(#e3ebe5,#0a1210);--card:light-dark(#fff,#15211d);--ink:light-dark(#0f1f1a,#e6efe9);--mute:light-dark(#50655c,#9cb0a7);--line:light-dark(#cbd8d0,#28362f)}
+:root{color-scheme:light dark;--bar:#08211d;--red:#d23b25;--green:#0f3b35;--bg:light-dark(#e3ebe5,#0a1210);--card:light-dark(#fff,#15211d);--ink:light-dark(#0f1f1a,#e6efe9);--mute:light-dark(#50655c,#9cb0a7);--line:light-dark(#cbd8d0,#28362f);--ok:light-dark(#1f7a4d,#6fd3a0);--bad:light-dark(#b3261e,#ff9d92)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--bar)}
-body{display:flex;flex-direction:column;height:100dvh;color:var(--ink);font:500 17px/1.45 system-ui,sans-serif}
-button,a{font:inherit;color:inherit;cursor:pointer}
+body{display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);color:var(--ink);font:500 17px/1.45 system-ui,sans-serif;-webkit-text-size-adjust:100%}
+button,a,input{font:inherit;color:inherit}
+button,a{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 :focus-visible{outline:3px solid #7fb2ff;outline-offset:-3px}
-.bar{flex:none;display:flex;align-items:stretch;background:var(--bar);color:#eaf4ef}
-.bar h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0;white-space:nowrap}
-.tabs{flex:1;display:flex;overflow-x:auto;scrollbar-width:none}
-.tabs::-webkit-scrollbar{display:none}
-.tab{flex:1 0 auto;min-height:56px;padding:5px 5px 4px;border:0;border-bottom:4px solid transparent;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:600 15px/1 'Barlow Condensed',sans-serif;color:#a9c0b7}
-.tab svg,.more svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.tab[aria-current=page]{color:#fff;border-bottom-color:var(--red)}
-.more{flex:none;width:44px;border:0;border-left:1px solid #ffffff1f;background:none;color:#a9c0b7;display:grid;place-items:center}
-@media(min-width:760px){
-  .bar h1{position:static;width:auto;height:auto;clip-path:none;overflow:visible;align-self:center;padding:0 20px 0 18px;font:700 22px/1 'Barlow Condensed',sans-serif}
-  .tabs{justify-content:flex-end}
-  .tab{flex:0 0 auto;flex-direction:row;gap:8px;padding:4px 16px 0;font-size:18px}
-}
+svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+h1,h2{font-family:'Barlow Condensed',sans-serif;font-weight:700;line-height:1.05;margin:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
 .stage{flex:1;position:relative;background:var(--bg);overflow:hidden}
 .stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg);visibility:hidden}
 .stage iframe.on{visibility:visible}
-.panel{position:absolute;inset:0;overflow:auto;padding:28px max(5vw,18px)}
+
+/* thumb bar: the same order as the iPhone widget, Record always bottom right */
+.bar{flex:none;display:grid;grid-template-columns:repeat(4,1fr) 1.35fr;gap:4px;padding:6px 6px max(6px,env(safe-area-inset-bottom));background:var(--bar)}
+.kb .bar{display:none}
+.tab{position:relative;height:62px;padding:0;border:0;border-radius:14px;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 16px/1 'Barlow Condensed',sans-serif;color:#b9cdc5}
+.tab svg{width:26px;height:26px}
+.tab:active{background:#ffffff14}
+.tab[aria-current=page]{background:#ffffff1f;color:#fff}
+.tab b{position:absolute;top:3px;left:calc(50% + 7px);min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#fff;color:#08211d;font:700 14px/20px 'Barlow Condensed',sans-serif;text-align:center}
+.tab b.hot{background:#ffd04a}
+.tab.rec{background:var(--red);color:#fff;font-size:19px;font-weight:700}
+.tab.rec:active{background:#b4301d}
+.tab.rec.live{background:#fff;color:#b4301d;box-shadow:inset 0 0 0 4px var(--red)}
+
+.panel,.wait{position:absolute;inset:0;overflow:auto;padding:28px max(5vw,18px);background:var(--bg)}
 .box{max-width:560px;margin:0 auto}
-.box h2{font:700 32px/1.05 'Barlow Condensed',sans-serif;margin:0 0 8px}
+.box h2{font-size:32px;margin-bottom:8px}
 .box p{margin:0 0 18px;color:var(--mute)}
-.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin:0 0 10px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700;text-decoration:none}
-.btn.pri{background:#0f3b35;border-color:#0f3b35;color:#fff}
-.wait{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;background:var(--bg);color:var(--mute);text-align:center}
-.wait .btn{width:auto;padding:0 28px;color:var(--ink)}
-.shade{position:fixed;inset:0;background:#0008;display:grid;align-items:end;z-index:5}
-.sheet{width:100%;max-width:560px;margin:0 auto;padding:18px 18px 24px;border-radius:18px 18px 0 0;background:var(--bg)}
-.sheet h2{font:700 26px/1 'Barlow Condensed',sans-serif;margin:0 0 14px}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;margin:0 0 10px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:700;text-align:center;text-decoration:none}
+.btn.pri{background:var(--green);border-color:var(--green);color:#fff}
+.wait{display:grid;place-content:center;justify-items:center;gap:14px;color:var(--mute);text-align:center}
+.wait .btn{width:auto;padding:0 28px;color:var(--ink);margin:0}
+
+/* opened from the widget's Record button: the whole screen is the button */
+.talk{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--red);color:#fff}
+#tGo{flex:1;border:0;background:none;display:grid;place-content:center;justify-items:center;gap:18px;font:700 44px/1 'Barlow Condensed',sans-serif}
+#tGo svg{width:132px;height:132px;stroke-width:1.6}
+#tSee{flex:none;min-height:60px;margin:0 16px 16px;border:2px solid #ffffff80;border-radius:14px;background:none;font-weight:700}
+
+.tip{position:absolute;left:10px;right:10px;bottom:10px;display:grid;grid-template-columns:1fr auto;gap:10px 8px;align-items:center;padding:10px 10px 10px 16px;border-radius:16px;background:#08211d;color:#fff;font-weight:700;box-shadow:0 12px 30px -8px #000a}
+.tip .btn{grid-row:2;grid-column:1/-1;margin:0;border:0;background:#fff;color:#08211d}
+.tip button{width:44px;height:44px;border:0;background:none;font-size:28px;line-height:1}
+
+.shade{position:fixed;inset:0;background:#000a;display:grid;align-items:end;z-index:5}
+.sheet{width:100%;max-width:560px;max-height:100%;overflow:auto;margin:0 auto;padding:16px 14px max(14px,env(safe-area-inset-bottom));border-radius:22px 22px 0 0;background:var(--bg)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}
+.tile{position:relative;min-height:92px;padding:8px 4px;border:1px solid var(--line);border-radius:16px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font:600 18px/1.05 'Barlow Condensed',sans-serif;text-align:center}
+.tile svg{width:28px;height:28px}
+.tile[aria-current=page]{box-shadow:inset 0 0 0 3px var(--ok)}
+.tile i{position:absolute;top:8px;right:8px;width:12px;height:12px;border-radius:50%;background:var(--bad)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+.link{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 14px;margin:0 0 10px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.link b{font-size:17px}.link span{font-weight:700;color:var(--bad)}.link span.ok{color:var(--ok)}
+.link small{grid-column:1/-1;font-size:15px;color:var(--mute)}
+#cIn{width:100%;min-height:56px;margin:0 0 10px;padding:0 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:16px}
+#cMsg{margin:0 0 10px;font-weight:700;color:var(--ink)}#cMsg:empty{display:none}
+@media(max-height:480px){.tab{height:46px;flex-direction:row;gap:8px}.tab svg{width:22px;height:22px}.tab b{position:static}}
+@media(prefers-reduced-motion:no-preference){.tab.rec.live{animation:p 1s ease-in-out infinite alternate}@keyframes p{to{background:#ffd9d2}}}
 </style>
 </head>
 <body>
-<header class="bar">
-  <h1>Terminal Kingston Headquarters</h1>
-  <nav class="tabs" id="tabs" aria-label="Apps"></nav>
-  <button class="more" id="more" aria-label="More"><svg viewBox="0 0 24 24"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="3.4"/></svg></button>
-</header>
-
+<h1 class="sr">Terminal Kingston Headquarters</h1>
 <main class="stage" id="stage">
   <section class="panel" id="owner" hidden><div class="box">
-    <h2>Owner updates page</h2>
+    <h2>Owner</h2>
     <p id="oText"></p>
-    <a class="btn pri" id="oOpen" target="_blank" rel="noopener" hidden>Open owner page</a>
+    <a class="btn pri" id="oOpen" target="_blank" rel="noopener" hidden>See the owner's page</a>
     <button class="btn" id="oCopy" hidden>Copy link for the owner</button>
-    <button class="btn" id="oTalk" hidden>Go to Talk</button>
     <button class="btn" id="oRetry" hidden>Try again</button>
+    <button class="btn pri" id="oSet" hidden>Connect this phone</button>
+    <button class="btn" id="oWrite">Write or edit owner updates</button>
   </div></section>
-  <div class="wait" id="wait" role="status" hidden><span id="wText"></span><button class="btn" id="wRetry" hidden>Try again</button></div>
+
+  <section class="panel" id="connect" hidden><div class="box">
+    <h2>Connect this phone</h2>
+    <p>Do this once. Copy each link, come back here and tap Paste link.</p>
+    <div class="link"><b>Record and To do</b><span id="cPa"></span><small>In your old Personal Assistant app: menu, then "Copy link for my other devices".</small></div>
+    <div class="link"><b>Checklist and Dashboard</b><span id="cTk"></span><small>In your old Owner Dashboard: "Share link" at the top.</small></div>
+    <div class="link"><b>Cleaning and Toilets</b><span class="ok">Ready</span></div>
+    <p id="cMsg" role="status"></p>
+    <button class="btn pri" id="cPaste">Paste link</button>
+    <input id="cIn" placeholder="Or paste it here" aria-label="Paste a link here" autocomplete="off" autocapitalize="off" spellcheck="false">
+  </div></section>
+
+  <section class="talk" id="talk" hidden>
+    <button id="tGo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><span id="tText">Tap and talk</span></button>
+    <button id="tSee">See my recordings</button>
+  </section>
+
+  <div class="tip" id="tip" role="alert" hidden><span>The microphone did not start in here.</span><a class="btn" id="tipGo" href="/personal-assistant/#record" target="_blank" rel="noopener">Record full screen</a><button id="tipX" aria-label="Close">&times;</button></div>
+  <div class="wait" id="wait" role="status" hidden><span id="wText"></span><button class="btn" id="wGo" hidden></button></div>
 </main>
 
-<div class="shade" id="shade" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sH">
-  <h2 id="sH"></h2>
-  <a class="btn pri" id="sFull" target="_blank" rel="noopener">Open full screen</a>
-  <button class="btn" id="sReload">Reload this app</button>
-  <button class="btn" id="sClose">Close</button>
+<nav class="bar" id="bar" aria-label="Apps"></nav>
+
+<div class="shade" id="shade" hidden><div class="sheet" role="dialog" aria-modal="true" aria-label="More">
+  <div class="tiles" id="tiles"></div>
+  <div class="pair"><button class="btn" id="sReload">Reload app</button><a class="btn" id="sFull" target="_blank" rel="noopener">Full screen</a></div>
+  <button class="btn pri" id="sClose" style="margin:0">Close</button>
 </div></div>
 
 <script>
 {
 const $ = id => document.getElementById(id);
-/* The live apps, one line each. To change an app, edit it in its own repo. To add a tab, add a line here.
-   Two tabs can share one app: "view" is the button it presses inside that app. */
 const PA = '/personal-assistant/', TK = '/Kingston/';
-const TABS = [
-  { id: 'talk',      name: 'Talk',      src: PA + '#record',         icon: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>' },
-  { id: 'checklist', name: 'Checklist', src: TK,                     icon: '<path d="M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M12 6h8M12 12h8M12 18h8"/>' },
-  { id: 'cleaning',  name: 'Cleaning',  src: TK + 'cleaning.html',   icon: '<path d="M19 4l-7 8M9.5 10.5l5 4.5-3 6H4c2-2 2.500-6 5.500-10.500zM8 21l1.500-3"/>' },
-  { id: 'toilets',   name: 'Toilets',   src: TK + 'dashboard.html',  view: 'loo', icon: '<path d="M6 3h4v8H6zM6 11h13c0 4-2.500 6-5.500 6.500V21H8v-4c-1.500-1.500-2-3.500-2-6z"/>' },
-  { id: 'dashboard', name: 'Dashboard', src: TK + 'dashboard.html',  view: 'ov',  icon: '<path d="M4 20V11M10 20V4M16 20v-6M21 20H3"/>' },
-  { id: 'owner',     name: 'Owner',     icon: '<path d="M4 21V5a1 1 0 0 1 1-1h10l4 4v13H4z"/><path d="M8 12h8M8 16h5"/>' },
+/* The apps. src: the live page. has: something only that app contains, so a missing page is noticed.
+   press: the button inside the app for this view. bar: on the thumb bar, the others are under More. */
+const VIEWS = [
+  { id: 'checklist',  name: 'Checklist',  bar: 1, src: TK,                    has: '#cpScreen', icon: '<path d="M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M12 6h8M12 12h8M12 18h8"/>' },
+  { id: 'cleaning',   name: 'Cleaning',   bar: 1, src: TK + 'cleaning.html',  has: '#login',    icon: '<path d="M19 4l-7 8M9.5 10.5l5 4.5-3 6H4c2-2 2.500-6 5.500-10.500zM8 21l1.500-3"/>' },
+  { id: 'todo',       name: 'To do',      bar: 1, src: PA, press: 'todo',     has: '#mic',      icon: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>' },
+  { id: 'record',     name: 'Recordings', src: PA, press: 'record',           has: '#mic',      icon: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>' },
+  { id: 'briefings',  name: 'Briefings',  src: PA, press: 'briefings',        has: '#mic',      icon: '<path d="M4 5h16M4 10h16M4 15h10M4 20h7"/>' },
+  { id: 'owner',      name: 'Owner',      icon: '<path d="M4 21V5a1 1 0 0 1 1-1h10l4 4v13H4z"/><path d="M8 12h8M8 16h5"/>' },
+  { id: 'toilets',    name: 'Toilets',    src: TK + 'dashboard.html', press: 'loo', has: '#nav', icon: '<path d="M6 3h4v8H6zM6 11h13c0 4-2.500 6-5.500 6.500V21H8v-4c-1.500-1.500-2-3.500-2-6z"/>' },
+  { id: 'dashboard',  name: 'Dashboard',  src: TK + 'dashboard.html', press: 'ov',  has: '#nav', icon: '<path d="M4 20V11M10 20V4M16 20v-6M21 20H3"/>' },
+  { id: 'connect',    name: 'Connect phone', icon: '<path d="M9 15l6-6M10.500 6.500l1.500-1.500a4 4 0 0 1 6 6l-1.500 1.500M13.500 17.500L12 19a4 4 0 0 1-6-6l1.500-1.500"/>' },
+  { id: 'write',      name: 'Owner updates', hide: 1, src: PA, press: 'owner', has: '#mic' },
 ];
-const frames = {};      // one iframe per app, kept alive so nothing is lost when you switch tabs
-let cur = null;
+const byId = id => VIEWS.find(v => v.id === id), REC = byId('record');
+/* Small changes to how the apps look in here only: their own bottom bars would sit on top of ours. */
+const LOOK = {
+  [PA]: '.tabs{display:none!important}body{padding-bottom:28px!important}.toast{bottom:16px!important}.toast button{flex:none}.ent .f{display:grid!important;grid-template-columns:repeat(4,1fr);gap:6px}.ent .f .btn{min-height:50px;padding:0 2px}.ent .f .btn svg{display:none}',
+  [TK]: '.foot{padding-bottom:10px!important}',
+};
+const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const raw = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+const script = u => /^https:\/\/script\.google(usercontent)?\.com\//.test(u || '');
+const linked = () => ({ pa: script((get('pa.conn') || {}).url), tk: script(get('tk-script-url')) });
+const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const frames = {};                               // one per app, kept alive so nothing is lost when you switch
+let cur = null, awake = true, seen = '', since = 0, began = 0, offAt = 0;
 
-$('tabs').innerHTML = TABS.map(t => `<button class="tab" data-t="${t.id}"><svg viewBox="0 0 24 24" aria-hidden="true">${t.icon}</svg>${t.name}</button>`).join('');
+$('bar').innerHTML = VIEWS.filter(v => v.bar).map(v => `<button class="tab" data-v="${v.id}">${svg(v.icon)}<span>${v.name}</span><b hidden></b></button>`).join('')
+  + `<button class="tab" id="more" aria-haspopup="dialog">${svg('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/>')}<span>More</span><b class="hot" hidden>!</b></button>`
+  + `<button class="tab rec" id="rec">${svg(REC.icon)}<span id="recT">Record</span></button>`;
+$('tiles').innerHTML = VIEWS.filter(v => !v.bar && !v.hide).map(v => `<button class="tile" data-v="${v.id}">${svg(v.icon)}${v.name}${v.id === 'connect' ? '<i hidden></i>' : ''}</button>`).join('');
 
-function pressView(f, t) {                     // same website, so the frame can press the app's own tab
-  if (!t.view || f.view === t.view) return;
-  try { const b = f.el.contentDocument.querySelector(`#nav [data-v="${t.view}"]`); if (b) { b.click(); f.view = t.view; } } catch (e) {}
+/* ---------- the apps inside ---------- */
+const doc = f => { try { return f ? f.el.contentDocument : null; } catch (e) { return null; } };
+const pa = () => { const f = frames[PA]; return f && f.ok ? doc(f) : null; };
+function press(f, v) {
+  const d = doc(f); if (!d || !v.press) return;
+  if (v.src === PA) {
+    const w = f.el.contentWindow; if (w.location.hash === '#' + v.press) return;
+    w.history.replaceState(null, '', '#' + v.press);                       // no extra Back steps
+    d.querySelector(`.tab[data-v="${v.press}"]`).click();
+  } else {
+    const on = d.querySelector('#nav .on'), loo = !!on && on.dataset.v === 'loo';
+    if ((v.press === 'loo') !== loo) d.querySelector(`#nav [data-v="${v.press}"]`).click();
+  }
 }
-function frameFor(t) {
-  let f = frames[t.src];
-  if (f) return f;
-  f = frames[t.src] = { el: document.createElement('iframe'), ready: false, slow: false };
-  f.el.title = t.name;
+function open(v, at) {
+  let f = frames[v.src]; if (f) return f;
+  if (v.src === PA) rescue();
+  f = frames[v.src] = { el: document.createElement('iframe'), ok: false, bad: false };
+  f.el.title = v.src === PA ? 'Personal Assistant' : v.name;
   f.el.allow = 'microphone; camera; clipboard-read; clipboard-write; screen-wake-lock; autoplay; fullscreen';
-  f.el.onload = () => { f.ready = true; f.view = 'ov'; clearTimeout(f.timer); if (cur && cur.src === t.src) { pressView(f, cur); drawWait(); } };
-  f.el.src = t.src;
+  f.el.onload = () => {
+    if (frames[v.src] !== f) return;
+    const d = doc(f); f.ok = !!(d && d.querySelector(v.has)); f.bad = !f.ok; clearTimeout(f.t);
+    if (f.ok && LOOK[v.src]) d.head.appendChild(Object.assign(d.createElement('style'), { textContent: LOOK[v.src] }));
+    if (f.ok && v.src === PA) f.el.contentWindow.addEventListener('hashchange', follow);
+    if (cur.src === v.src) { if (f.ok) press(f, cur); draw(); if (cur.id === 'todo') tidy(); }
+    tick();
+  };
+  f.t = setTimeout(() => { if (!f.ok) { f.bad = true; draw(); } }, 15000);
+  f.el.src = at || v.src + (v.src === PA ? '#' + v.press : '');
   $('stage').prepend(f.el);
-  watch(f);
   return f;
 }
-function watch(f) { f.ready = f.slow = false; clearTimeout(f.timer); f.timer = setTimeout(() => { f.slow = true; drawWait(); }, 12000); }
-function drawWait() {
-  const f = cur.src && frames[cur.src], show = !!f && !f.ready;
-  $('wait').hidden = !show;
-  if (show) { $('wText').textContent = f.slow ? cur.name + ' is not opening. Check your internet.' : 'Opening ' + cur.name + '...'; $('wRetry').hidden = !f.slow; }
+function tidy() {                                // tasks first: fold the paste box away when there are tasks and nothing is typed in it
+  const d = pa(), b = d && d.querySelector('#pasteBox'); if (b && !d.querySelector('#pasteIn').value.trim() && d.querySelector('#todoList .cw')) b.open = false;
 }
-function stopTalking() {                       // never leave the microphone running behind another tab
-  const f = frames[TABS[0].src];
-  try { const m = f && f.el.contentDocument.querySelector('#mic[aria-pressed="true"]'); if (m) m.click(); } catch (e) {}
+function drop(src) { const f = frames[src]; if (!f) return; clearTimeout(f.t); f.el.remove(); delete frames[src]; }
+function follow() {                              // the app moved by itself (a "View" button): keep our bar right
+  const f = frames[PA]; if (!f || cur.src !== PA) return;
+  const h = f.el.contentWindow.location.hash.slice(1), v = VIEWS.find(x => x.src === PA && x.press === h);
+  if (v && v !== cur) { cur = v; mark(); if (v.id === 'todo') tidy(); }
+}
+function mark() {
+  document.querySelectorAll('[data-v]').forEach(b => b.dataset.v === cur.id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  if (cur.bar || cur === REC) $('more').removeAttribute('aria-current'); else $('more').setAttribute('aria-current', 'page');
+  if (location.hash !== '#' + cur.id) history.replaceState(null, '', '#' + cur.id);
+}
+function draw() {
+  const f = cur.src && frames[cur.src], wait = !awake || (!!cur.src && !(f && f.ok));
+  Object.values(frames).forEach(x => x.el.classList.toggle('on', x === f && x.ok));
+  $('owner').hidden = cur.id !== 'owner'; $('connect').hidden = cur.id !== 'connect';
+  $('wait').hidden = !wait; if (!wait) return;
+  const bad = !!f && f.bad;
+  $('wText').textContent = !awake ? 'Headquarters is open in another window.' : bad ? cur.name + ' is not opening. Check your internet.' : 'Opening ' + cur.name + '...';
+  $('wGo').hidden = awake && !bad; $('wGo').textContent = awake ? 'Try again' : 'Use it here';
 }
 function go(id) {
-  const t = TABS.find(x => x.id === id) || TABS[0];
-  if (cur === t) return;
-  if (cur && cur.id === 'talk') stopTalking();
-  cur = t;
-  document.querySelectorAll('.tab').forEach(b => { if (b.dataset.t === t.id) { b.setAttribute('aria-current', 'page'); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } else b.removeAttribute('aria-current'); });
-  if (location.hash !== '#' + t.id) history.replaceState(null, '', '#' + t.id);
-  const f = t.src ? frameFor(t) : null;
-  Object.values(frames).forEach(x => x.el.classList.toggle('on', x === f));
-  $('owner').hidden = t.id !== 'owner';
-  if (f && f.ready) pressView(f, t);
-  drawWait();
-  if (t.id === 'owner') owner();
+  const v = byId(id === 'talk' ? 'record' : id) || REC;
+  $('talk').hidden = $('tip').hidden = true;
+  if (cur === REC && v !== REC) stop();
+  cur = v; mark();
+  if (awake && v.src) { const f = open(v); if (f.ok) press(f, v); }
+  draw();
+  if (v.id === 'todo') tidy();
+  if (v.id === 'owner') owner();
+  if (v.id === 'connect') links();
 }
-function reload() { const f = frames[cur.src]; if (!f) return owner(); watch(f); drawWait(); try { f.el.contentWindow.location.reload(); } catch (e) { f.el.src = cur.src; } }
+function reload() { if (cur.src === PA) stop(); if (cur.src) drop(cur.src); go(cur.id); }
 
-/* Owner page: Google does not let it show inside another page, so it opens in its own window.
-   The private link is asked from your Google script each time. It is never written in this file. */
+/* ---------- one window at a time: two windows would save over each other ---------- */
+const ME = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+function sleep() { stop(); awake = false; $('talk').hidden = true; Object.keys(frames).forEach(drop); draw(); }
+function wake() { awake = true; put('hq.window', ME); go(cur.id); warm(); }
+function shown() {
+  if (!awake || get('hq.window') !== ME) { Object.keys(frames).forEach(drop); return wake(); }
+  if (pa() && seen && raw('pa.v3') !== seen) { drop(PA); go(cur.id); warm(); }     // changed somewhere else: load it fresh
+}
+window.addEventListener('storage', e => { if (e.key === 'hq.window' && awake && get('hq.window') !== ME) sleep(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else shown(); });
+window.addEventListener('pageshow', e => { if (e.persisted) shown(); });
+const warm = () => setTimeout(() => { if (awake) open(REC); }, 1200);              // so Record is always ready to tap
+
+/* ---------- record ---------- */
+const talking = () => { const d = pa(), m = d && d.querySelector('#mic'); return !!m && m.getAttribute('aria-pressed') === 'true'; };
+const mic = () => pa().querySelector('#mic').click();
+function stop() { began = 0; try { if (talking()) mic(); } catch (e) {} }
+const ask = () => { $('tText').textContent = 'Tap and talk'; $('talk').hidden = false; };
+function record() {
+  if (talking()) { stop(); return tick(); }
+  if (!awake) wake();
+  go('record');
+  if (pa()) { frames[PA].el.contentWindow.scrollTo(0, 0); since = began = Date.now(); offAt = 0; $('tip').hidden = true; mic(); } else ask();
+  tick();
+}
+/* What you say is kept while you say it. If a call or a locked screen cuts it off, it comes back as a recording. */
+function rescue() {
+  const r = get('hq.rescue'); if (!r || !r.text) return;
+  const s = get('pa.v3') || { entries: [], todo: [] };
+  if (!Array.isArray(s.entries)) return;
+  if (!s.entries.some(e => e.at >= r.since)) { s.entries = [{ id: ME + 'r', text: r.text, at: r.at, sent: '' }].concat(s.entries).slice(0, 100); s.changedAt = Date.now(); put('pa.v3', s); }
+  localStorage.removeItem('hq.rescue');
+}
+let was = '';
+function tick() {
+  const d = pa(), on = talking();
+  $('rec').classList.toggle('live', on);
+  $('recT').textContent = on ? 'Stop ' + (d.querySelector('#rs').textContent.match(/\d+:\d+/) || [''])[0] : 'Record';
+  if (on) {
+    if (!since) since = Date.now();
+    const t = d.querySelector('#live').textContent.trim();
+    if (t && t !== was && !/^(Listening\.\.\.|Talk, tap)/.test(t)) { was = t; put('hq.rescue', { text: t, since: since - 1500, at: Date.now() }); }
+  } else {
+    since = 0; was = '';
+    const r = get('hq.rescue'), s = r && get('pa.v3');
+    if (s && (s.entries || []).some(e => e.at >= r.since)) localStorage.removeItem('hq.rescue');
+  }
+  if (began && !on) {                            // it went off by itself: saved is fine, not saved means the iPhone blocked it
+    if (!offAt) offAt = Date.now();
+    if (((get('pa.v3') || {}).entries || []).some(e => e.at >= began && e.text)) began = 0;
+    else if (Date.now() - offAt > 2200) { began = 0; $('tip').hidden = false; }
+  }
+  if (!document.hidden) seen = raw('pa.v3');
+  const n = d && d.querySelector('#tbTodo'), b = $('bar').querySelector('[data-v=todo] b');
+  b.hidden = !n || n.hidden; if (n) b.textContent = n.textContent;
+  const c = doc(frames[TK]), a = $('bar').querySelector('[data-v=checklist] b'), up = q => { const x = c && c.querySelector(q); return !!x && !x.hidden && !!x.innerHTML.trim(); };
+  a.hidden = !(up('#cpScreen') || up('#looFloat')); a.className = 'hot'; a.textContent = '!';            // a checklist alarm or a toilet report is waiting
+  const l = linked(), todo = !(l.pa && l.tk); $('tiles').querySelector('i').hidden = $('more').querySelector('b').hidden = !todo;
+}
+setInterval(tick, 400);
+$('rec').onclick = record;
+$('tGo').onclick = () => { if (pa()) record(); else $('tText').textContent = 'Nearly ready, tap again'; };
+$('tSee').onclick = () => { $('talk').hidden = true; };
+
+/* ---------- owner page: Google does not let it show inside another page, so it opens in its own window.
+   The private link is asked from your Google script each time. It is never written in this file. ---------- */
 let link = '';
 async function owner() {
-  const show = (text, on) => { $('oText').textContent = text; ['oOpen', 'oCopy', 'oTalk', 'oRetry'].forEach(i => { $(i).hidden = !on.includes(i); }); };
-  let c = null; try { c = JSON.parse(localStorage.getItem('pa.conn')); } catch (e) {}
-  if (!c || !c.key || !/^https:\/\/script\.google(usercontent)?\.com\//.test(c.url || '')) return show('This device is not connected to Google yet. In Talk, open the menu and connect it there.', ['oTalk']);
-  const ready = () => { $('oOpen').href = link; show('The owner sees only the updates you send. Nothing else from Headquarters is shared.', ['oOpen', 'oCopy']); };
+  const show = (text, on) => { $('oText').textContent = text; ['oOpen', 'oCopy', 'oRetry', 'oSet'].forEach(i => { $(i).hidden = !on.includes(i); }); };
+  const c = get('pa.conn');
+  if (!c || !c.key || !script(c.url)) return show('This phone is not connected yet.', ['oSet']);
+  const ready = () => { $('oOpen').href = link; show('The owner sees only the updates you send.', ['oOpen', 'oCopy']); };
   if (link) return ready();
   show('Getting the owner link...', []);
   try {
     const j = await (await fetch(c.url, { method: 'POST', body: JSON.stringify({ key: c.key, action: 'ownerlink' }) })).json();
-    if (!j.ok || !/^https:\/\//.test(j.url || '')) throw 0;
+    if (!j.ok || !script(j.url)) throw 0;
     link = j.url; ready();
-  } catch (e) { show('Could not get the owner link. Check your internet, or tap Test in the Talk menu.', ['oRetry', 'oTalk']); }
+  } catch (e) { show('Could not get the owner link. Check your internet and try again.', ['oRetry']); }
 }
 $('oCopy').onclick = async () => { try { await navigator.clipboard.writeText(link); $('oCopy').textContent = 'Copied'; } catch (e) { $('oCopy').textContent = 'Could not copy. Open the page and share it'; } setTimeout(() => { $('oCopy').textContent = 'Copy link for the owner'; }, 2500); };
-$('oTalk').onclick = () => go('talk');
 $('oRetry').onclick = owner;
+$('oSet').onclick = () => go('connect');
+$('oWrite').onclick = () => go('write');
 
-$('tabs').onclick = e => { const b = e.target.closest('.tab'); if (b) go(b.dataset.t); };
-$('wRetry').onclick = reload;
-$('more').onclick = () => { $('sH').textContent = cur.name; $('sFull').hidden = !cur.src; if (cur.src) $('sFull').href = cur.src; $('shade').hidden = false; $('sReload').focus(); };
-const close = () => { $('shade').hidden = true; };
-$('sClose').onclick = close;
-$('sFull').onclick = () => { if (cur.id === 'talk') stopTalking(); close(); };
-$('sReload').onclick = () => { close(); reload(); };
-$('shade').onclick = e => { if (e.target === $('shade')) close(); };
-document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
-window.addEventListener('hashchange', () => go(location.hash.slice(1)));
-go(location.hash.slice(1));
+/* ---------- connect this phone: one place for both links ---------- */
+function links() {
+  const l = linked(), set = (id, ok) => { $(id).textContent = ok ? 'Connected' : 'Not yet'; $(id).className = ok ? 'ok' : ''; };
+  set('cPa', l.pa); set('cTk', l.tk);
+}
+function connect(t) {
+  t = (t || '').trim(); let m;
+  if ((m = t.match(/#connect=([^\s&]+)/))) {
+    let o = null; try { o = JSON.parse(atob(decodeURIComponent(m[1]))); } catch (e) {}
+    if (o && o.k && script(o.u)) { stop(); drop(PA); link = ''; open(REC, PA + '#connect=' + m[1]); go('record'); return ''; }   // the app reads it, tests it and loads your data
+  } else if ((m = t.match(/[?&]connect=([^\s&#]+)/))) {
+    let u = ''; try { u = decodeURIComponent(m[1]); } catch (e) {}
+    if (script(u)) { put('tk-script-url', u); drop(TK); drop(TK + 'dashboard.html'); links(); return 'Checklist and Dashboard connected.'; }
+  }
+  return t ? 'That is not one of the two links above. Copy it again and retry.' : 'Nothing copied yet. Copy a link first.';
+}
+$('cPaste').onclick = async () => {
+  let t; try { t = await navigator.clipboard.readText(); } catch (e) { $('cMsg').textContent = 'Press and hold in the box below, then tap Paste.'; return; }
+  $('cMsg').textContent = connect(t);
+};
+$('cIn').oninput = () => { const v = $('cIn').value; if (v.length < 12) return; const r = connect(v); $('cMsg').textContent = r; if (!r || /connected\.$/.test(r)) $('cIn').value = ''; };
+
+/* ---------- buttons ---------- */
+const more = on => {
+  $('shade').hidden = !on; if (!on) return;
+  $('sFull').hidden = $('sReload').hidden = !cur.src;
+  if (cur.src) $('sFull').href = cur.src + (cur.src === PA ? '#' + cur.press : '');
+};
+$('bar').onclick = e => { const b = e.target.closest('[data-v]'); if (b) go(b.dataset.v); };
+$('more').onclick = () => more(true);
+$('tiles').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { more(false); go(b.dataset.v); } };
+$('sClose').onclick = () => more(false);
+$('sReload').onclick = () => { more(false); reload(); };
+$('sFull').onclick = () => { more(false); setTimeout(sleep, 0); };                 // the full screen window takes over
+$('tipGo').onclick = () => { $('tip').hidden = true; setTimeout(sleep, 0); };
+$('tipX').onclick = () => { $('tip').hidden = true; };
+$('shade').onclick = e => { if (e.target === $('shade')) more(false); };
+$('wGo').onclick = () => { if (awake) reload(); else wake(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') more(false); });
+window.addEventListener('online', () => { const f = cur.src && frames[cur.src]; if (f && f.bad) reload(); });
+
+/* ---------- keyboard: hide the bar and keep the box you type in above the keys ---------- */
+const vv = window.visualViewport;
+if (vv) vv.addEventListener('resize', () => {
+  const kb = vv.scale < 1.05 && window.innerHeight - vv.height > 150;
+  document.body.classList.toggle('kb', kb); document.body.style.height = kb ? vv.height + 'px' : ''; window.scrollTo(0, 0);
+});
+
+/* ---------- start ---------- */
+function arrive() { go(location.hash.slice(1)); if (cur === REC) ask(); }
+window.addEventListener('hashchange', arrive);
+put('hq.window', ME); arrive(); warm(); tick();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
 </body>
