@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<!-- No viewport-fit=cover on purpose: the apps inside would add the notch gap a second time -->
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#08211d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kingston HQ">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>Terminal Kingston Headquarters</title>
+<style>
+@font-face{font-family:'Barlow Condensed';font-weight:600;font-display:swap;src:url(barlow-condensed-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-weight:700;font-display:swap;src:url(barlow-condensed-latin-700-normal.woff2) format('woff2')}
+/* Headquarters is only the frame. Each tab shows the live app from its own repo, so nothing is copied here. */
+:root{color-scheme:light dark;--bar:#08211d;--red:#e0432b;--bg:light-dark(#e3ebe5,#0a1210);--card:light-dark(#fff,#15211d);--ink:light-dark(#0f1f1a,#e6efe9);--mute:light-dark(#50655c,#9cb0a7);--line:light-dark(#cbd8d0,#28362f)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bar)}
+body{display:flex;flex-direction:column;height:100dvh;color:var(--ink);font:500 17px/1.45 system-ui,sans-serif}
+button,a{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #7fb2ff;outline-offset:-3px}
+.bar{flex:none;display:flex;align-items:stretch;background:var(--bar);color:#eaf4ef}
+.bar h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0;white-space:nowrap}
+.tabs{flex:1;display:flex;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:1 0 auto;min-height:56px;padding:5px 5px 4px;border:0;border-bottom:4px solid transparent;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:600 15px/1 'Barlow Condensed',sans-serif;color:#a9c0b7}
+.tab svg,.more svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tab[aria-current=page]{color:#fff;border-bottom-color:var(--red)}
+.more{flex:none;width:44px;border:0;border-left:1px solid #ffffff1f;background:none;color:#a9c0b7;display:grid;place-items:center}
+@media(min-width:760px){
+  .bar h1{position:static;width:auto;height:auto;clip-path:none;overflow:visible;align-self:center;padding:0 20px 0 18px;font:700 22px/1 'Barlow Condensed',sans-serif}
+  .tabs{justify-content:flex-end}
+  .tab{flex:0 0 auto;flex-direction:row;gap:8px;padding:4px 16px 0;font-size:18px}
+}
+.stage{flex:1;position:relative;background:var(--bg);overflow:hidden}
+.stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg);visibility:hidden}
+.stage iframe.on{visibility:visible}
+.panel{position:absolute;inset:0;overflow:auto;padding:28px max(5vw,18px)}
+.box{max-width:560px;margin:0 auto}
+.box h2{font:700 32px/1.05 'Barlow Condensed',sans-serif;margin:0 0 8px}
+.box p{margin:0 0 18px;color:var(--mute)}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin:0 0 10px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700;text-decoration:none}
+.btn.pri{background:#0f3b35;border-color:#0f3b35;color:#fff}
+.wait{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;background:var(--bg);color:var(--mute);text-align:center}
+.wait .btn{width:auto;padding:0 28px;color:var(--ink)}
+.shade{position:fixed;inset:0;background:#0008;display:grid;align-items:end;z-index:5}
+.sheet{width:100%;max-width:560px;margin:0 auto;padding:18px 18px 24px;border-radius:18px 18px 0 0;background:var(--bg)}
+.sheet h2{font:700 26px/1 'Barlow Condensed',sans-serif;margin:0 0 14px}
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>Terminal Kingston Headquarters</h1>
+  <nav class="tabs" id="tabs" aria-label="Apps"></nav>
+  <button class="more" id="more" aria-label="More"><svg viewBox="0 0 24 24"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="3.4"/></svg></button>
+</header>
+
+<main class="stage" id="stage">
+  <section class="panel" id="owner" hidden><div class="box">
+    <h2>Owner updates page</h2>
+    <p id="oText"></p>
+    <a class="btn pri" id="oOpen" target="_blank" rel="noopener" hidden>Open owner page</a>
+    <button class="btn" id="oCopy" hidden>Copy link for the owner</button>
+    <button class="btn" id="oTalk" hidden>Go to Talk</button>
+    <button class="btn" id="oRetry" hidden>Try again</button>
+  </div></section>
+  <div class="wait" id="wait" role="status" hidden><span id="wText"></span><button class="btn" id="wRetry" hidden>Try again</button></div>
+</main>
+
+<div class="shade" id="shade" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sH">
+  <h2 id="sH"></h2>
+  <a class="btn pri" id="sFull" target="_blank" rel="noopener">Open full screen</a>
+  <button class="btn" id="sReload">Reload this app</button>
+  <button class="btn" id="sClose">Close</button>
+</div></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+/* The live apps, one line each. To change an app, edit it in its own repo. To add a tab, add a line here.
+   Two tabs can share one app: "view" is the button it presses inside that app. */
+const PA = '/personal-assistant/', TK = '/Kingston/';
+const TABS = [
+  { id: 'talk',      name: 'Talk',      src: PA + '#record',         icon: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>' },
+  { id: 'checklist', name: 'Checklist', src: TK,                     icon: '<path d="M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M12 6h8M12 12h8M12 18h8"/>' },
+  { id: 'cleaning',  name: 'Cleaning',  src: TK + 'cleaning.html',   icon: '<path d="M19 4l-7 8M9.5 10.5l5 4.5-3 6H4c2-2 2.500-6 5.500-10.500zM8 21l1.500-3"/>' },
+  { id: 'toilets',   name: 'Toilets',   src: TK + 'dashboard.html',  view: 'loo', icon: '<path d="M6 3h4v8H6zM6 11h13c0 4-2.500 6-5.500 6.500V21H8v-4c-1.500-1.500-2-3.500-2-6z"/>' },
+  { id: 'dashboard', name: 'Dashboard', src: TK + 'dashboard.html',  view: 'ov',  icon: '<path d="M4 20V11M10 20V4M16 20v-6M21 20H3"/>' },
+  { id: 'owner',     name: 'Owner',     icon: '<path d="M4 21V5a1 1 0 0 1 1-1h10l4 4v13H4z"/><path d="M8 12h8M8 16h5"/>' },
+];
+const frames = {};      // one iframe per app, kept alive so nothing is lost when you switch tabs
+let cur = null;
+
+$('tabs').innerHTML = TABS.map(t => `<button class="tab" data-t="${t.id}"><svg viewBox="0 0 24 24" aria-hidden="true">${t.icon}</svg>${t.name}</button>`).join('');
+
+function pressView(f, t) {                     // same website, so the frame can press the app's own tab
+  if (!t.view || f.view === t.view) return;
+  try { const b = f.el.contentDocument.querySelector(`#nav [data-v="${t.view}"]`); if (b) { b.click(); f.view = t.view; } } catch (e) {}
+}
+function frameFor(t) {
+  let f = frames[t.src];
+  if (f) return f;
+  f = frames[t.src] = { el: document.createElement('iframe'), ready: false, slow: false };
+  f.el.title = t.name;
+  f.el.allow = 'microphone; camera; clipboard-read; clipboard-write; screen-wake-lock; autoplay; fullscreen';
+  f.el.onload = () => { f.ready = true; f.view = 'ov'; clearTimeout(f.timer); if (cur && cur.src === t.src) { pressView(f, cur); drawWait(); } };
+  f.el.src = t.src;
+  $('stage').prepend(f.el);
+  watch(f);
+  return f;
+}
+function watch(f) { f.ready = f.slow = false; clearTimeout(f.timer); f.timer = setTimeout(() => { f.slow = true; drawWait(); }, 12000); }
+function drawWait() {
+  const f = cur.src && frames[cur.src], show = !!f && !f.ready;
+  $('wait').hidden = !show;
+  if (show) { $('wText').textContent = f.slow ? cur.name + ' is not opening. Check your internet.' : 'Opening ' + cur.name + '...'; $('wRetry').hidden = !f.slow; }
+}
+function stopTalking() {                       // never leave the microphone running behind another tab
+  const f = frames[TABS[0].src];
+  try { const m = f && f.el.contentDocument.querySelector('#mic[aria-pressed="true"]'); if (m) m.click(); } catch (e) {}
+}
+function go(id) {
+  const t = TABS.find(x => x.id === id) || TABS[0];
+  if (cur === t) return;
+  if (cur && cur.id === 'talk') stopTalking();
+  cur = t;
+  document.querySelectorAll('.tab').forEach(b => { if (b.dataset.t === t.id) { b.setAttribute('aria-current', 'page'); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } else b.removeAttribute('aria-current'); });
+  if (location.hash !== '#' + t.id) history.replaceState(null, '', '#' + t.id);
+  const f = t.src ? frameFor(t) : null;
+  Object.values(frames).forEach(x => x.el.classList.toggle('on', x === f));
+  $('owner').hidden = t.id !== 'owner';
+  if (f && f.ready) pressView(f, t);
+  drawWait();
+  if (t.id === 'owner') owner();
+}
+function reload() { const f = frames[cur.src]; if (!f) return owner(); watch(f); drawWait(); try { f.el.contentWindow.location.reload(); } catch (e) { f.el.src = cur.src; } }
+
+/* Owner page: Google does not let it show inside another page, so it opens in its own window.
+   The private link is asked from your Google script each time. It is never written in this file. */
+let link = '';
+async function owner() {
+  const show = (text, on) => { $('oText').textContent = text; ['oOpen', 'oCopy', 'oTalk', 'oRetry'].forEach(i => { $(i).hidden = !on.includes(i); }); };
+  let c = null; try { c = JSON.parse(localStorage.getItem('pa.conn')); } catch (e) {}
+  if (!c || !c.key || !/^https:\/\/script\.google(usercontent)?\.com\//.test(c.url || '')) return show('This device is not connected to Google yet. In Talk, open the menu and connect it there.', ['oTalk']);
+  const ready = () => { $('oOpen').href = link; show('The owner sees only the updates you send. Nothing else from Headquarters is shared.', ['oOpen', 'oCopy']); };
+  if (link) return ready();
+  show('Getting the owner link...', []);
+  try {
+    const j = await (await fetch(c.url, { method: 'POST', body: JSON.stringify({ key: c.key, action: 'ownerlink' }) })).json();
+    if (!j.ok || !/^https:\/\//.test(j.url || '')) throw 0;
+    link = j.url; ready();
+  } catch (e) { show('Could not get the owner link. Check your internet, or tap Test in the Talk menu.', ['oRetry', 'oTalk']); }
+}
+$('oCopy').onclick = async () => { try { await navigator.clipboard.writeText(link); $('oCopy').textContent = 'Copied'; } catch (e) { $('oCopy').textContent = 'Could not copy. Open the page and share it'; } setTimeout(() => { $('oCopy').textContent = 'Copy link for the owner'; }, 2500); };
+$('oTalk').onclick = () => go('talk');
+$('oRetry').onclick = owner;
+
+$('tabs').onclick = e => { const b = e.target.closest('.tab'); if (b) go(b.dataset.t); };
+$('wRetry').onclick = reload;
+$('more').onclick = () => { $('sH').textContent = cur.name; $('sFull').hidden = !cur.src; if (cur.src) $('sFull').href = cur.src; $('shade').hidden = false; $('sReload').focus(); };
+const close = () => { $('shade').hidden = true; };
+$('sClose').onclick = close;
+$('sFull').onclick = () => { if (cur.id === 'talk') stopTalking(); close(); };
+$('sReload').onclick = () => { close(); reload(); };
+$('shade').onclick = e => { if (e.target === $('shade')) close(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+window.addEventListener('hashchange', () => go(location.hash.slice(1)));
+go(location.hash.slice(1));
+}
+</script>
+</body>
+</html>
