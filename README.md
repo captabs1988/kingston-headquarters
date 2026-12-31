@@ -19,9 +19,9 @@ Buttons along the bottom, in the same order as the iPhone widget: **Checklist, C
 
 Open one screen directly: add `#record`, `#checklist`, `#cleaning`, `#todo`, `#briefings`, `#owner`, `#toilets`, `#dashboard` or `#connect` to the link.
 
-## Four Home Screen icons (one row)
+## One Home Screen icon
 
-Open https://captabs1988.github.io/kingston-headquarters/add/ in Safari and add Checklist, Cleaning, To do and Record one by one, with **Open as Web App** switched off. With it on, an icon gets its own empty data. Icon pictures: [Phosphor Icons](https://phosphoricons.com) (MIT licence).
+Open https://captabs1988.github.io/kingston-headquarters/add/ in Safari and add **Kingston HQ** with **Open as Web App** switched off. It opens on the red Record screen, with every other app along the bottom. On iPhone only Safari can turn speech into text: not Chrome, and not web apps on the Home Screen. Icon pictures: [Phosphor Icons](https://phosphoricons.com) (MIT licence).
 
 ## Safety built in
 

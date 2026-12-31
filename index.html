@@ -53,11 +53,17 @@ h1,h2{font-family:'Barlow Condensed',sans-serif;font-weight:700;line-height:1.05
 .wait{display:grid;place-content:center;justify-items:center;gap:14px;color:var(--mute);text-align:center}
 .wait .btn{width:auto;padding:0 28px;color:var(--ink);margin:0}
 
-/* opened from the widget's Record button: the whole screen is the button */
+/* the front door: the red area is one big Record button, every other app is one tap away under it */
 .talk{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--red);color:#fff}
 #tGo{flex:1;border:0;background:none;display:grid;place-content:center;justify-items:center;gap:18px;font:700 44px/1 'Barlow Condensed',sans-serif}
 #tGo svg{width:132px;height:132px;stroke-width:1.6}
-#tSee{flex:none;min-height:60px;margin:0 16px 16px;border:2px solid #ffffff80;border-radius:14px;background:none;font-weight:700}
+#tLink{flex:none;min-height:48px;margin:12px 12px 0;border:0;border-radius:14px;background:#fff;color:#b4301d;font-weight:700}
+.quick{flex:none;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:0 8px 10px}
+.quick button{height:72px;padding:0;border:0;border-radius:14px;background:#0000002e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:600 16px/1 'Barlow Condensed',sans-serif}
+.quick button:active{background:#00000052}
+.quick svg{width:26px;height:26px}
+#tNo{flex:1;display:grid;place-content:center;gap:14px;max-width:440px;margin:0 auto;padding:20px;text-align:center}
+#tNo h2{font-size:36px}#tNo p{margin:0}#tNo .btn{border:0;background:#fff;color:#08211d;margin:0}
 
 .tip{position:absolute;left:10px;right:10px;bottom:10px;display:grid;grid-template-columns:1fr auto;gap:10px 8px;align-items:center;padding:10px 10px 10px 16px;border-radius:16px;background:#08211d;color:#fff;font-weight:700;box-shadow:0 12px 30px -8px #000a}
 .tip .btn{grid-row:2;grid-column:1/-1;margin:0;border:0;background:#fff;color:#08211d}
@@ -77,6 +83,8 @@ h1,h2{font-family:'Barlow Condensed',sans-serif;font-weight:700;line-height:1.05
 .link small{grid-column:1/-1;font-size:15px;color:var(--mute)}
 #cIn{width:100%;min-height:56px;margin:0 0 10px;padding:0 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:16px}
 #cMsg{margin:0 0 10px;font-weight:700;color:var(--ink)}#cMsg:empty{display:none}
+@media(max-width:350px){.quick button{font-size:14px}}
+@media(max-height:600px){#tGo{gap:8px;font-size:34px}#tGo svg{width:84px;height:84px}.quick button{height:56px;gap:4px}.quick svg{width:22px;height:22px}}
 @media(max-height:480px){.tab{height:46px;flex-direction:row;gap:8px}.tab svg{width:22px;height:22px}.tab b{position:static}}
 @media(prefers-reduced-motion:no-preference){.tab.rec.live{animation:p 1s ease-in-out infinite alternate}@keyframes p{to{background:#ffd9d2}}}
 </style>
@@ -106,11 +114,13 @@ h1,h2{font-family:'Barlow Condensed',sans-serif;font-weight:700;line-height:1.05
   </div></section>
 
   <section class="talk" id="talk" hidden>
+    <button id="tLink" hidden>Connect this phone (once)</button>
     <button id="tGo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><span id="tText">Tap and talk</span></button>
-    <button id="tSee">See my recordings</button>
+    <div id="tNo" hidden><h2>This browser can't record on iPhone</h2><p>Safari can.</p><a class="btn" id="tSafari">Open in Safari</a><p>To make it automatic: Settings, Apps, Default Apps, Browser App, Safari.</p></div>
+    <div class="quick" id="quick"></div>
   </section>
 
-  <div class="tip" id="tip" role="alert" hidden><span>The microphone did not start in here.</span><a class="btn" id="tipGo" href="/personal-assistant/#record" target="_blank" rel="noopener">Record full screen</a><button id="tipX" aria-label="Close">&times;</button></div>
+  <div class="tip" id="tip" role="alert" hidden><span>The microphone did not start. If your iPhone asks, tap Allow. Dictation must be on: Settings, General, Keyboard.</span><a class="btn" id="tipGo" href="/personal-assistant/#record" target="_blank" rel="noopener">Record full screen</a><button id="tipX" aria-label="Close">&times;</button></div>
   <div class="wait" id="wait" role="status" hidden><span id="wText"></span><button class="btn" id="wGo" hidden></button></div>
 </main>
 
@@ -159,6 +169,8 @@ $('bar').innerHTML = VIEWS.filter(v => v.bar).map(v => `<button class="tab" data
   + `<button class="tab" id="more" aria-haspopup="dialog">${svg('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/>')}<span>More</span><b class="hot" hidden>!</b></button>`
   + `<button class="tab rec" id="rec">${svg(REC.icon)}<span id="recT">Record</span></button>`;
 $('tiles').innerHTML = VIEWS.filter(v => !v.bar && !v.hide).map(v => `<button class="tile" data-v="${v.id}">${svg(v.icon)}${v.name}${v.id === 'connect' ? '<i hidden></i>' : ''}</button>`).join('');
+
+$('quick').innerHTML = ['record', 'briefings', 'owner', 'toilets', 'dashboard'].map(byId).map(v => `<button data-v="${v.id}">${svg(v.id === 'record' ? '<path d="M4 12v.01M8 8v8M12 5v14M16 8v8M20 12v.01"/>' : v.icon)}${v.name}</button>`).join('');
 
 /* ---------- the apps inside ---------- */
 const doc = f => { try { return f ? f.el.contentDocument : null; } catch (e) { return null; } };
@@ -246,12 +258,15 @@ const warm = () => setTimeout(() => { if (awake) open(REC); }, 1200);           
 const talking = () => { const d = pa(), m = d && d.querySelector('#mic'); return !!m && m.getAttribute('aria-pressed') === 'true'; };
 const mic = () => pa().querySelector('#mic').click();
 function stop() { began = 0; try { if (talking()) mic(); } catch (e) {} }
-const ask = () => { $('tText').textContent = 'Tap and talk'; $('talk').hidden = false; };
+/* On iPhone only Safari can turn speech into text. Chrome and the others cannot, so say so instead of failing. */
+const DEAF = /CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|DuckDuckGo/.test(navigator.userAgent);
+const ask = () => { $('tText').textContent = 'Tap and talk'; $('tGo').hidden = DEAF; $('tNo').hidden = !DEAF; $('tLink').hidden = linked().pa; $('talk').hidden = false; };
+$('tSafari').href = 'x-safari-' + location.origin + location.pathname + '#record';
 function record() {
   if (talking()) { stop(); return tick(); }
   if (!awake) wake();
   go('record');
-  if (pa()) { frames[PA].el.contentWindow.scrollTo(0, 0); since = began = Date.now(); offAt = 0; $('tip').hidden = true; mic(); } else ask();
+  if (DEAF) ask(); else if (pa()) { frames[PA].el.contentWindow.scrollTo(0, 0); since = began = Date.now(); offAt = 0; $('tip').hidden = true; mic(); } else ask();
   tick();
 }
 /* What you say is kept while you say it. If a call or a locked screen cuts it off, it comes back as a recording. */
@@ -291,7 +306,8 @@ function tick() {
 setInterval(tick, 400);
 $('rec').onclick = record;
 $('tGo').onclick = () => { if (pa()) record(); else $('tText').textContent = 'Nearly ready, tap again'; };
-$('tSee').onclick = () => { $('talk').hidden = true; };
+$('tLink').onclick = () => go('connect');
+$('quick').onclick = e => { const b = e.target.closest('[data-v]'); if (b) go(b.dataset.v); };
 
 /* ---------- owner page: Google does not let it show inside another page, so it opens in its own window.
    The private link is asked from your Google script each time. It is never written in this file. ---------- */

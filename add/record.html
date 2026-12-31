@@ -5,7 +5,7 @@
 <script>
 /* Tapped on the Home Screen: go straight to Record. Opened from the "add" link: stay and show the steps. */
 {
-  const wrong = navigator.standalone === true;                       // added with "Open as Web App" left on: it would have its own empty data
+  const wrong = navigator.standalone === true;                       // added with "Open as Web App" left on: the microphone does not work there, and it would have its own empty data
   let adding = location.hash === '#add';
   try { if (adding) sessionStorage.setItem('hq.adding', '1'); else adding = sessionStorage.getItem('hq.adding') === '1'; } catch (e) {}
   if (!wrong && !adding) location.replace('../#record');
@@ -15,30 +15,30 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#08211d">
-<meta name="apple-mobile-web-app-title" content="Record">
+<meta name="apple-mobile-web-app-title" content="Kingston HQ">
 <link rel="apple-touch-icon" href="record.png">
 <link rel="icon" href="record.png">
-<title>Record</title>
+<title>Kingston HQ</title>
 <link rel="stylesheet" href="add.css">
 </head>
 <body>
 <main class="ok">
-  <p class="n">Icon 4 of 4</p>
+  <p class="n">One icon for everything</p>
   <img src="record.png" alt="" width="104" height="104">
-  <h1>Record</h1>
+  <h1>Kingston HQ</h1>
   <p class="chrome" hidden>You are not in Safari. Copy this link and open it in Safari. <button id="copy">Copy link</button></p>
   <ol>
     <li>Tap <b>Share</b>. If you don't see it, tap <b>&bull;&bull;&bull;</b> first.</li>
     <li>Tap <b>Add to Home Screen</b>.</li>
     <li>Switch <b>Open as Web App</b> <em>OFF</em>.</li>
-    <li>Tap <b>Add</b>, then come back here.</li>
+    <li>Tap <b>Add</b>.</li>
   </ol>
-  <a class="next" href="../#record">All done. Open Headquarters</a>
+  <a class="next" href="../#record">Done</a>
 </main>
 <main class="bad">
   <img src="record.png" alt="" width="104" height="104">
   <h1>Add this icon again</h1>
-  <p>It was added with <b>Open as Web App</b> switched on, so it can't see your data.</p>
+  <p>It was added with <b>Open as Web App</b> switched on, so the microphone won't work.</p>
   <ol><li>Delete this icon.</li><li>Add it again from Safari with <b>Open as Web App</b> <em>OFF</em>.</li></ol>
 </main>
 <script>
