@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<script>
+/* Tapped on the Home Screen: go straight to To do. Opened from the "add" link: stay and show the steps. */
+{
+  const wrong = navigator.standalone === true;                       // added with "Open as Web App" left on: it would have its own empty data
+  let adding = location.hash === '#add';
+  try { if (adding) sessionStorage.setItem('hq.adding', '1'); else adding = sessionStorage.getItem('hq.adding') === '1'; } catch (e) {}
+  if (!wrong && !adding) location.replace('../#todo');
+  else { document.documentElement.className = wrong ? 'wrong' : 'steps'; if (location.hash) history.replaceState(null, '', location.pathname); }   // the icon must save the plain address
+}
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#08211d">
+<meta name="apple-mobile-web-app-title" content="To do">
+<link rel="apple-touch-icon" href="todo.png">
+<link rel="icon" href="todo.png">
+<title>To do</title>
+<link rel="stylesheet" href="add.css">
+</head>
+<body>
+<main class="ok">
+  <p class="n">Icon 3 of 4</p>
+  <img src="todo.png" alt="" width="104" height="104">
+  <h1>To do</h1>
+  <p class="chrome" hidden>You are not in Safari. Copy this link and open it in Safari. <button id="copy">Copy link</button></p>
+  <ol>
+    <li>Tap <b>Share</b>. If you don't see it, tap <b>&bull;&bull;&bull;</b> first.</li>
+    <li>Tap <b>Add to Home Screen</b>.</li>
+    <li>Switch <b>Open as Web App</b> <em>OFF</em>.</li>
+    <li>Tap <b>Add</b>, then come back here.</li>
+  </ol>
+  <a class="next" href="record.html#add">Next: Record</a>
+</main>
+<main class="bad">
+  <img src="todo.png" alt="" width="104" height="104">
+  <h1>Add this icon again</h1>
+  <p>It was added with <b>Open as Web App</b> switched on, so it can't see your data.</p>
+  <ol><li>Delete this icon.</li><li>Add it again from Safari with <b>Open as Web App</b> <em>OFF</em>.</li></ol>
+</main>
+<script>
+if (/CriOS|FxiOS|EdgiOS|GSA|DuckDuckGo/.test(navigator.userAgent)) document.querySelector('.chrome').hidden = false;
+document.getElementById('copy').onclick = async e => { try { await navigator.clipboard.writeText(location.href + '#add'); e.target.textContent = 'Copied'; } catch (x) { e.target.textContent = 'Copy it from the address bar'; } };
+</script>
+</body>
+</html>

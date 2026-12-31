@@ -19,6 +19,10 @@ Buttons along the bottom, in the same order as the iPhone widget: **Checklist, C
 
 Open one screen directly: add `#record`, `#checklist`, `#cleaning`, `#todo`, `#briefings`, `#owner`, `#toilets`, `#dashboard` or `#connect` to the link.
 
+## Four Home Screen icons (one row)
+
+Open https://captabs1988.github.io/kingston-headquarters/add/ in Safari and add Checklist, Cleaning, To do and Record one by one, with **Open as Web App** switched off. With it on, an icon gets its own empty data. Icon pictures: [Phosphor Icons](https://phosphoricons.com) (MIT licence).
+
 ## Safety built in
 
 - Only one Headquarters window works at a time. Two would save over each other.
