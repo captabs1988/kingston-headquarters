@@ -31,8 +31,8 @@ h1,h2{font-family:'Barlow Condensed',sans-serif;font-weight:700;line-height:1.05
 .stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg);visibility:hidden}
 .stage iframe.on{visibility:visible}
 
-/* thumb bar: the same order as the iPhone widget, Record always bottom right */
-.bar{flex:none;display:grid;grid-template-columns:repeat(4,1fr) 1.35fr;gap:4px;padding:6px 6px max(6px,env(safe-area-inset-bottom));background:var(--bar)}
+/* thumb bar: five things, Record always bottom right */
+.bar{flex:none;display:grid;grid-template-columns:repeat(4,1fr) 1.3fr;gap:4px;padding:6px 6px max(6px,env(safe-area-inset-bottom));background:var(--bar)}
 .kb .bar{display:none}
 .tab{position:relative;height:62px;padding:0;border:0;border-radius:14px;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 16px/1 'Barlow Condensed',sans-serif;color:#b9cdc5}
 .tab svg{width:26px;height:26px}
@@ -57,11 +57,13 @@ h1,h2{font-family:'Barlow Condensed',sans-serif;font-weight:700;line-height:1.05
 .talk{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--red);color:#fff}
 #tGo{flex:1;border:0;background:none;display:grid;place-content:center;justify-items:center;gap:18px;font:700 44px/1 'Barlow Condensed',sans-serif}
 #tGo svg{width:132px;height:132px;stroke-width:1.6}
-#tLink{flex:none;min-height:48px;margin:12px 12px 0;border:0;border-radius:14px;background:#fff;color:#b4301d;font-weight:700}
-.quick{flex:none;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:0 8px 10px}
-.quick button{height:72px;padding:0;border:0;border-radius:14px;background:#0000002e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:600 16px/1 'Barlow Condensed',sans-serif}
+#tLink{flex:none;min-height:48px;margin:10px 12px 0 68px;border:0;border-radius:14px;background:#fff;color:#b4301d;font-weight:700}
+.quick{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 10px 12px}
+.quick button{height:60px;padding:0 8px;border:0;border-radius:14px;background:#0000002e;display:flex;align-items:center;justify-content:center;gap:9px;font:600 20px/1 'Barlow Condensed',sans-serif}
 .quick button:active{background:#00000052}
-.quick svg{width:26px;height:26px}
+.quick svg{width:25px;height:25px;flex:none}
+#tPaste{grid-column:1/-1;height:68px;background:#fff;color:#a52c18;font-size:25px;font-weight:700}#tPaste:active{background:#ffe3de}
+#tDoor{position:absolute;top:10px;left:10px;width:48px;height:48px;border:0;border-radius:14px;background:#0000002e;display:grid;place-items:center;z-index:1}#tDoor svg{width:24px;height:24px}
 #tNo{flex:1;display:grid;place-content:center;gap:14px;max-width:440px;margin:0 auto;padding:20px;text-align:center}
 #tNo h2{font-size:36px}#tNo p{margin:0}#tNo .btn{border:0;background:#fff;color:#08211d;margin:0}
 
@@ -69,44 +71,40 @@ h1,h2{font-family:'Barlow Condensed',sans-serif;font-weight:700;line-height:1.05
 .tip .btn{grid-row:2;grid-column:1/-1;margin:0;border:0;background:#fff;color:#08211d}
 .tip button{width:44px;height:44px;border:0;background:none;font-size:28px;line-height:1}
 
-.shade{position:fixed;inset:0;background:#000a;display:grid;align-items:end;z-index:5}
-.sheet{width:100%;max-width:560px;max-height:100%;overflow:auto;margin:0 auto;padding:16px 14px max(14px,env(safe-area-inset-bottom));border-radius:22px 22px 0 0;background:var(--bg)}
-.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}
-.tile{position:relative;min-height:92px;padding:8px 4px;border:1px solid var(--line);border-radius:16px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font:600 18px/1.05 'Barlow Condensed',sans-serif;text-align:center}
-.tile svg{width:28px;height:28px}
-.tile[aria-current=page]{box-shadow:inset 0 0 0 3px var(--ok)}
-.tile i{position:absolute;top:8px;right:8px;width:12px;height:12px;border-radius:50%;background:var(--bad)}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+/* the three doors */
+.doors{position:fixed;inset:0;z-index:6;display:flex;flex-direction:column;gap:12px;padding:max(20px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom));background:var(--bar);color:#fff}
+.doors h2{font-size:34px;text-align:center;margin:10px 0 6px}
+.doors button{flex:1;max-height:230px;border:0;border-radius:22px;background:#123f37;display:flex;align-items:center;gap:22px;padding:0 28px;text-align:left;font:700 40px/1 'Barlow Condensed',sans-serif}
+.doors button:active{background:#1a554a}.doors svg{width:58px;height:58px;flex:none;stroke-width:1.6}
+.doors button[data-door=staff]{background:var(--red)}.doors button[data-door=staff]:active{background:#b4301d}
+.doors small{display:block;margin-top:8px;font:500 17px/1.3 system-ui,sans-serif;opacity:.9}
+.strip{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px;background:var(--bar)}.kb .strip{display:none}
+.strip button{height:46px;padding:0 4px;border:0;border-radius:12px;background:#ffffff14;color:#cfe0d9;font:600 19px/1 'Barlow Condensed',sans-serif}
+.strip button[aria-current=page]{background:#fff;color:#08211d}
+.strip b{display:inline-block;min-width:22px;height:22px;margin-left:6px;padding:0 6px;border-radius:11px;background:#ffd04a;color:#08211d;font:700 15px/22px 'Barlow Condensed',sans-serif}
+#pasteS{position:absolute;inset:0;padding:22px max(4vw,16px);background:var(--bg);overflow:auto}#pasteS textarea{width:100%;height:45%;min-height:180px;margin:0 0 10px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card);font:inherit;color:inherit}
 
 .link{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 14px;margin:0 0 10px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
 .link b{font-size:17px}.link span{font-weight:700;color:var(--bad)}.link span.ok{color:var(--ok)}
 .link small{grid-column:1/-1;font-size:15px;color:var(--mute)}
 #cIn{width:100%;min-height:56px;margin:0 0 10px;padding:0 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:16px}
 #cMsg{margin:0 0 10px;font-weight:700;color:var(--ink)}#cMsg:empty{display:none}
-@media(max-width:350px){.quick button{font-size:14px}}
-@media(max-height:600px){#tGo{gap:8px;font-size:34px}#tGo svg{width:84px;height:84px}.quick button{height:56px;gap:4px}.quick svg{width:22px;height:22px}}
+@media(max-width:350px){.quick button,.strip button{font-size:17px}.doors button{font-size:32px;gap:16px;padding:0 18px}}
+@media(max-height:600px){#tGo{gap:8px;font-size:34px}#tGo svg{width:84px;height:84px}.quick button{height:50px}#tPaste{height:54px}.doors small{display:none}}
 @media(max-height:480px){.tab{height:46px;flex-direction:row;gap:8px}.tab svg{width:22px;height:22px}.tab b{position:static}}
 @media(prefers-reduced-motion:no-preference){.tab.rec.live{animation:p 1s ease-in-out infinite alternate}@keyframes p{to{background:#ffd9d2}}}
 </style>
 </head>
 <body>
 <h1 class="sr">Terminal Kingston Headquarters</h1>
+<nav class="strip" id="strip" aria-label="Owners" hidden><button data-v="owners">My updates<b hidden></b></button><button data-v="log">Live log</button><button data-v="vendors">Vendors<b hidden></b></button></nav>
 <main class="stage" id="stage">
-  <section class="panel" id="owner" hidden><div class="box">
-    <h2>Owner</h2>
-    <p id="oText"></p>
-    <a class="btn pri" id="oOpen" target="_blank" rel="noopener" hidden>See the owner's page</a>
-    <button class="btn" id="oCopy" hidden>Copy link for the owner</button>
-    <button class="btn" id="oRetry" hidden>Try again</button>
-    <button class="btn pri" id="oSet" hidden>Connect this phone</button>
-    <button class="btn" id="oWrite">Write or edit owner updates</button>
-  </div></section>
-
   <section class="panel" id="connect" hidden><div class="box">
     <h2>Connect this phone</h2>
     <p>Do this once. Copy each link, come back here and tap Paste link.</p>
     <div class="link"><b>Record and To do</b><span id="cPa"></span><small>In your old Personal Assistant app: menu, then "Copy link for my other devices".</small></div>
-    <div class="link"><b>Checklist and Dashboard</b><span id="cTk"></span><small>In your old Owner Dashboard: "Share link" at the top.</small></div>
+    <div class="link"><b>Owners and Vendors</b><span id="cHq"></span><small>Link 1 in your email. No email yet? <a href="script/" target="_blank" rel="noopener">Set it up once</a>, about 5 minutes.</small></div>
+    <div class="link"><b>Checklist</b><span id="cTk"></span><small>In your old Owner Dashboard: "Share link" at the top.</small></div>
     <div class="link"><b>Cleaning and Toilets</b><span class="ok">Ready</span></div>
     <p id="cMsg" role="status"></p>
     <button class="btn pri" id="cPaste">Paste link</button>
@@ -114,63 +112,68 @@ h1,h2{font-family:'Barlow Condensed',sans-serif;font-weight:700;line-height:1.05
   </div></section>
 
   <section class="talk" id="talk" hidden>
+    <button id="tDoor" aria-label="Change door"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></button>
     <button id="tLink" hidden>Connect this phone (once)</button>
     <button id="tGo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><span id="tText">Tap and talk</span></button>
     <div id="tNo" hidden><h2>This browser can't record on iPhone</h2><p>Safari can.</p><a class="btn" id="tSafari">Open in Safari</a><p>To make it automatic: Settings, Apps, Default Apps, Browser App, Safari.</p></div>
-    <div class="quick" id="quick"></div>
+    <div class="quick" id="quick">
+      <button id="tPaste"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="12" height="16" rx="2"/><path d="M9 5a3 3 0 0 1 6 0M9.5 11h5M9.5 15h5"/></svg>Paste from ChatGPT</button>
+      <button data-v="record"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v.01M8 8v8M12 5v14M16 8v8M20 12v.01"/></svg>Recordings</button>
+      <button data-v="here"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.500"/><path d="M3 20c0-4 2.500-6 6-6s6 2 6 6M16 11l2 2 4-4"/></svg>Who is here</button>
+    </div>
   </section>
 
   <div class="tip" id="tip" role="alert" hidden><span>The microphone did not start. If your iPhone asks, tap Allow. Dictation must be on: Settings, General, Keyboard.</span><a class="btn" id="tipGo" href="/personal-assistant/#record" target="_blank" rel="noopener">Record full screen</a><button id="tipX" aria-label="Close">&times;</button></div>
+  <section id="pasteS" hidden><div class="box"><h2>Paste it here</h2><p>Press and hold in the box, then tap Paste.</p><textarea id="pIn" aria-label="Paste here"></textarea><button class="btn pri" id="pGo">Save</button><button class="btn" id="pNo">Cancel</button></div></section>
   <div class="wait" id="wait" role="status" hidden><span id="wText"></span><button class="btn" id="wGo" hidden></button></div>
 </main>
 
 <nav class="bar" id="bar" aria-label="Apps"></nav>
 
-<div class="shade" id="shade" hidden><div class="sheet" role="dialog" aria-modal="true" aria-label="More">
-  <div class="tiles" id="tiles"></div>
-  <div class="pair"><button class="btn" id="sReload">Reload app</button><a class="btn" id="sFull" target="_blank" rel="noopener">Full screen</a></div>
-  <button class="btn pri" id="sClose" style="margin:0">Close</button>
-</div></div>
+<section class="doors" id="doors" aria-label="Who are you?" hidden>
+  <h2>Terminal Kingston</h2>
+  <button data-door="owner"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h10l4 4v13H4z"/><path d="M8 12h8M8 16h5"/></svg><span>Owner<small>Daily reports and live log</small></span></button>
+  <button data-door="staff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l1.500 1.500L8 5M4 12l1.500 1.500L8 11M4 18l1.500 1.500L8 17M12 6h8M12 12h8M12 18h8"/></svg><span>Staff<small>Record, checklist, cleaning, to do</small></span></button>
+  <button data-door="vendor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5"/></svg><span>Vendor<small>Cleaning, tell us, music</small></span></button>
+</section>
 
+<script src="hq.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
-const PA = '/personal-assistant/', TK = '/Kingston/';
+const PA = '/personal-assistant/', TK = '/Kingston/', OWN = new URL('.', location.href).pathname;
 /* The apps. src: the live page. has: something only that app contains, so a missing page is noticed.
-   press: the button inside the app for this view. bar: on the thumb bar, the others are under More. */
+   press: the button inside the app for this view. bar: on the thumb bar. own: under the Owners button. */
 const VIEWS = [
   { id: 'checklist',  name: 'Checklist',  bar: 1, src: TK,                    has: '#cpScreen', icon: '<path d="M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M12 6h8M12 12h8M12 18h8"/>' },
   { id: 'cleaning',   name: 'Cleaning',   bar: 1, src: TK + 'cleaning.html',  has: '#login',    icon: '<path d="M19 4l-7 8M9.5 10.5l5 4.5-3 6H4c2-2 2.500-6 5.500-10.500zM8 21l1.500-3"/>' },
   { id: 'todo',       name: 'To do',      bar: 1, src: PA, press: 'todo',     has: '#mic',      icon: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>' },
+  { id: 'owners',     name: 'Owners',     bar: 1, own: 1, src: PA, press: 'owner', has: '#mic', icon: '<path d="M4 21V5a1 1 0 0 1 1-1h10l4 4v13H4z"/><path d="M8 12h8M8 16h5"/>' },
+  { id: 'log',        name: 'Live log',   own: 1, src: OWN + 'owners/',       has: '#main' },
+  { id: 'vendors',    name: 'Vendors',    own: 1, src: OWN + 'vendors/',      has: '#main' },
+  { id: 'toilets',    name: 'Toilets',    own: 1, src: TK + 'dashboard.html', press: 'loo', has: '#nav' },
+  { id: 'dashboard',  name: 'Dashboard',  own: 1, src: TK + 'dashboard.html', press: 'ov',  has: '#nav' },
   { id: 'record',     name: 'Recordings', src: PA, press: 'record',           has: '#mic',      icon: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>' },
-  { id: 'briefings',  name: 'Briefings',  src: PA, press: 'briefings',        has: '#mic',      icon: '<path d="M4 5h16M4 10h16M4 15h10M4 20h7"/>' },
-  { id: 'owner',      name: 'Owner',      icon: '<path d="M4 21V5a1 1 0 0 1 1-1h10l4 4v13H4z"/><path d="M8 12h8M8 16h5"/>' },
-  { id: 'toilets',    name: 'Toilets',    src: TK + 'dashboard.html', press: 'loo', has: '#nav', icon: '<path d="M6 3h4v8H6zM6 11h13c0 4-2.500 6-5.500 6.500V21H8v-4c-1.500-1.500-2-3.500-2-6z"/>' },
-  { id: 'dashboard',  name: 'Dashboard',  src: TK + 'dashboard.html', press: 'ov',  has: '#nav', icon: '<path d="M4 20V11M10 20V4M16 20v-6M21 20H3"/>' },
-  { id: 'connect',    name: 'Connect phone', icon: '<path d="M9 15l6-6M10.500 6.500l1.500-1.500a4 4 0 0 1 6 6l-1.500 1.500M13.500 17.500L12 19a4 4 0 0 1-6-6l1.500-1.500"/>' },
-  { id: 'write',      name: 'Owner updates', hide: 1, src: PA, press: 'owner', has: '#mic' },
+  { id: 'here',       name: 'Who is here', src: OWN + 'here/',                has: '#main' },
+  { id: 'connect',    name: 'Connect phone' },
 ];
+const OLD = { talk: 'record', briefings: 'owners', owner: 'owners', write: 'owners' };      // links from before still work
 const byId = id => VIEWS.find(v => v.id === id), REC = byId('record');
 /* Small changes to how the apps look in here only: their own bottom bars would sit on top of ours. */
 const LOOK = {
-  [PA]: '.tabs{display:none!important}body{padding-bottom:28px!important}.toast{bottom:16px!important}.toast button{flex:none}.ent .f{display:grid!important;grid-template-columns:repeat(4,1fr);gap:6px}.ent .f .btn{min-height:50px;padding:0 2px}.ent .f .btn svg{display:none}',
+  [PA]: '.tabs{display:none!important}body{padding-bottom:28px!important}.toast{bottom:16px!important}.toast button{flex:none}.ent .f{display:grid!important;grid-template-columns:repeat(3,1fr);gap:6px}.ent .f .btn{min-height:50px;padding:0 2px}.ent .f .btn svg{display:none}#ownStatus [data-a=olink]{display:none}',
   [TK]: '.foot{padding-bottom:10px!important}',
 };
-const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
-const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const { get, put } = HQ;
 const raw = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
 const script = u => /^https:\/\/script\.google(usercontent)?\.com\//.test(u || '');
-const linked = () => ({ pa: script((get('pa.conn') || {}).url), tk: script(get('tk-script-url')) });
+const linked = () => ({ hq: !!HQ.key('staff'), pa: script((get('pa.conn') || {}).url), tk: script(get('tk-script-url')) });
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const frames = {};                               // one per app, kept alive so nothing is lost when you switch
 let cur = null, awake = true, seen = '', since = 0, began = 0, offAt = 0;
 
 $('bar').innerHTML = VIEWS.filter(v => v.bar).map(v => `<button class="tab" data-v="${v.id}">${svg(v.icon)}<span>${v.name}</span><b hidden></b></button>`).join('')
-  + `<button class="tab" id="more" aria-haspopup="dialog">${svg('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/>')}<span>More</span><b class="hot" hidden>!</b></button>`
   + `<button class="tab rec" id="rec">${svg(REC.icon)}<span id="recT">Record</span></button>`;
-$('tiles').innerHTML = VIEWS.filter(v => !v.bar && !v.hide).map(v => `<button class="tile" data-v="${v.id}">${svg(v.icon)}${v.name}${v.id === 'connect' ? '<i hidden></i>' : ''}</button>`).join('');
-
-$('quick').innerHTML = ['record', 'briefings', 'owner', 'toilets', 'dashboard'].map(byId).map(v => `<button data-v="${v.id}">${svg(v.id === 'record' ? '<path d="M4 12v.01M8 8v8M12 5v14M16 8v8M20 12v.01"/>' : v.icon)}${v.name}</button>`).join('');
 
 /* ---------- the apps inside ---------- */
 const doc = f => { try { return f ? f.el.contentDocument : null; } catch (e) { return null; } };
@@ -196,8 +199,9 @@ function open(v, at) {
     if (frames[v.src] !== f) return;
     const d = doc(f); f.ok = !!(d && d.querySelector(v.has)); f.bad = !f.ok; clearTimeout(f.t);
     if (f.ok && LOOK[v.src]) d.head.appendChild(Object.assign(d.createElement('style'), { textContent: LOOK[v.src] }));
-    if (f.ok && v.src === PA) f.el.contentWindow.addEventListener('hashchange', follow);
+    if (f.ok && v.src === PA) { f.el.contentWindow.addEventListener('hashchange', follow); f.el.contentWindow.scrollTo(0, 0); }
     if (cur.src === v.src) { if (f.ok) press(f, cur); draw(); if (cur.id === 'todo') tidy(); }
+    if (v.src === PA) hand();
     tick();
   };
   f.t = setTimeout(() => { if (!f.ok) { f.bad = true; draw(); } }, 15000);
@@ -216,27 +220,27 @@ function follow() {                              // the app moved by itself (a "
 }
 function mark() {
   document.querySelectorAll('[data-v]').forEach(b => b.dataset.v === cur.id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  if (cur.bar || cur === REC) $('more').removeAttribute('aria-current'); else $('more').setAttribute('aria-current', 'page');
+  if (cur.own) $('bar').querySelector('[data-v=owners]').setAttribute('aria-current', 'page');
+  $('strip').hidden = !cur.own;
   if (location.hash !== '#' + cur.id) history.replaceState(null, '', '#' + cur.id);
 }
 function draw() {
   const f = cur.src && frames[cur.src], wait = !awake || (!!cur.src && !(f && f.ok));
   Object.values(frames).forEach(x => x.el.classList.toggle('on', x === f && x.ok));
-  $('owner').hidden = cur.id !== 'owner'; $('connect').hidden = cur.id !== 'connect';
+  $('connect').hidden = cur.id !== 'connect';
   $('wait').hidden = !wait; if (!wait) return;
   const bad = !!f && f.bad;
   $('wText').textContent = !awake ? 'Headquarters is open in another window.' : bad ? cur.name + ' is not opening. Check your internet.' : 'Opening ' + cur.name + '...';
   $('wGo').hidden = awake && !bad; $('wGo').textContent = awake ? 'Try again' : 'Use it here';
 }
 function go(id) {
-  const v = byId(id === 'talk' ? 'record' : id) || REC;
-  $('talk').hidden = $('tip').hidden = true;
+  const v = byId(OLD[id] || id) || REC;
+  $('talk').hidden = $('tip').hidden = $('pasteS').hidden = true;
   if (cur === REC && v !== REC) stop();
   cur = v; mark();
   if (awake && v.src) { const f = open(v); if (f.ok) press(f, v); }
   draw();
   if (v.id === 'todo') tidy();
-  if (v.id === 'owner') owner();
   if (v.id === 'connect') links();
 }
 function reload() { if (cur.src === PA) stop(); if (cur.src) drop(cur.src); go(cur.id); }
@@ -246,27 +250,29 @@ const ME = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 function sleep() { stop(); awake = false; $('talk').hidden = true; Object.keys(frames).forEach(drop); draw(); }
 function wake() { awake = true; put('hq.window', ME); go(cur.id); warm(); }
 function shown() {
+  if (!inside) return;
   if (!awake || get('hq.window') !== ME) { Object.keys(frames).forEach(drop); return wake(); }
   if (pa() && seen && raw('pa.v3') !== seen) { drop(PA); go(cur.id); warm(); }     // changed somewhere else: load it fresh
 }
-window.addEventListener('storage', e => { if (e.key === 'hq.window' && awake && get('hq.window') !== ME) sleep(); });
+window.addEventListener('storage', e => { if (e.key === 'hq.window' && inside && awake && get('hq.window') !== ME) sleep(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else shown(); });
 window.addEventListener('pageshow', e => { if (e.persisted) shown(); });
-const warm = () => setTimeout(() => { if (awake) open(REC); }, 1200);              // so Record is always ready to tap
+const warm = () => { setTimeout(() => { if (awake) open(REC); }, 1200); setTimeout(() => { if (awake) open(byId('checklist')); }, 3500); };   // Record is always ready, and a toilet report shows ! on Checklist straight away
 
 /* ---------- record ---------- */
 const talking = () => { const d = pa(), m = d && d.querySelector('#mic'); return !!m && m.getAttribute('aria-pressed') === 'true'; };
 const mic = () => pa().querySelector('#mic').click();
 function stop() { began = 0; try { if (talking()) mic(); } catch (e) {} }
 /* On iPhone only Safari can turn speech into text. Chrome and the others cannot, so say so instead of failing. */
-const DEAF = /CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|DuckDuckGo/.test(navigator.userAgent);
-const ask = () => { $('tText').textContent = 'Tap and talk'; $('tGo').hidden = DEAF; $('tNo').hidden = !DEAF; $('tLink').hidden = linked().pa; $('talk').hidden = false; };
+const voice = () => !!(get('hq.keys') || {}).voice && !!HQ.key('staff');               // dictation through your own script works in every browser
+const DEAF = () => /CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|DuckDuckGo/.test(navigator.userAgent) && !voice();
+const ask = () => { $('tText').textContent = 'Tap and talk'; const l = linked(); $('tGo').hidden = DEAF(); $('tNo').hidden = !DEAF(); $('tLink').hidden = l.pa && l.tk; $('talk').hidden = false; };
 $('tSafari').href = 'x-safari-' + location.origin + location.pathname + '#record';
 function record() {
   if (talking()) { stop(); return tick(); }
   if (!awake) wake();
   go('record');
-  if (DEAF) ask(); else if (pa()) { frames[PA].el.contentWindow.scrollTo(0, 0); since = began = Date.now(); offAt = 0; $('tip').hidden = true; mic(); } else ask();
+  if (DEAF()) ask(); else if (pa()) { frames[PA].el.contentWindow.scrollTo(0, 0); since = began = Date.now(); offAt = 0; $('tip').hidden = true; mic(); } else ask();
   tick();
 }
 /* What you say is kept while you say it. If a call or a locked screen cuts it off, it comes back as a recording. */
@@ -274,10 +280,10 @@ function rescue() {
   const r = get('hq.rescue'); if (!r || !r.text) return;
   const s = get('pa.v3') || { entries: [], todo: [] };
   if (!Array.isArray(s.entries)) return;
-  if (!s.entries.some(e => e.at >= r.since)) { s.entries = [{ id: ME + 'r', text: r.text, at: r.at, sent: '' }].concat(s.entries).slice(0, 100); s.changedAt = Date.now(); put('pa.v3', s); }
+  if (!s.entries.some(e => e.at >= r.since)) { s.entries = [{ id: ME + 'r', text: r.text, at: r.at, sent: '' }].concat(s.entries); s.changedAt = Date.now(); put('pa.v3', s); }
   localStorage.removeItem('hq.rescue');
 }
-let was = '';
+let was = '', news = 0;
 function tick() {
   const d = pa(), on = talking();
   $('rec').classList.toggle('live', on);
@@ -301,50 +307,66 @@ function tick() {
   b.hidden = !n || n.hidden; if (n) b.textContent = n.textContent;
   const c = doc(frames[TK]), a = $('bar').querySelector('[data-v=checklist] b'), up = q => { const x = c && c.querySelector(q); return !!x && !x.hidden && !!x.innerHTML.trim(); };
   a.hidden = !(up('#cpScreen') || up('#looFloat')); a.className = 'hot'; a.textContent = '!';            // a checklist alarm or a toilet report is waiting
-  const l = linked(), todo = !(l.pa && l.tk); $('tiles').querySelector('i').hidden = $('more').querySelector('b').hidden = !todo;
+  const o = d && d.querySelector('#tbOwn'), drafts = o && !o.hidden ? +o.textContent || 0 : 0, set = (e, n) => { e.hidden = !n; e.textContent = n; };
+  set($('strip').querySelector('[data-v=owners] b'), drafts); set($('strip').querySelector('[data-v=vendors] b'), news);
+  const w = $('bar').querySelector('[data-v=owners] b'); set(w, drafts + news); w.className = news ? 'hot' : '';
 }
 setInterval(tick, 400);
 $('rec').onclick = record;
 $('tGo').onclick = () => { if (pa()) record(); else $('tText').textContent = 'Nearly ready, tap again'; };
 $('tLink').onclick = () => go('connect');
 $('quick').onclick = e => { const b = e.target.closest('[data-v]'); if (b) go(b.dataset.v); };
+$('strip').onclick = e => { const b = e.target.closest('[data-v]'); if (b) go(b.dataset.v); };
 
-/* ---------- owner page: Google does not let it show inside another page, so it opens in its own window.
-   The private link is asked from your Google script each time. It is never written in this file. ---------- */
-let link = '';
-async function owner() {
-  const show = (text, on) => { $('oText').textContent = text; ['oOpen', 'oCopy', 'oRetry', 'oSet'].forEach(i => { $(i).hidden = !on.includes(i); }); };
-  const c = get('pa.conn');
-  if (!c || !c.key || !script(c.url)) return show('This phone is not connected yet.', ['oSet']);
-  const ready = () => { $('oOpen').href = link; show('The owner sees only the updates you send.', ['oOpen', 'oCopy']); };
-  if (link) return ready();
-  show('Getting the owner link...', []);
-  try {
-    const j = await (await fetch(c.url, { method: 'POST', body: JSON.stringify({ key: c.key, action: 'ownerlink' }) })).json();
-    if (!j.ok || !script(j.url)) throw 0;
-    link = j.url; ready();
-  } catch (e) { show('Could not get the owner link. Check your internet and try again.', ['oRetry']); }
+/* ---------- paste what ChatGPT wrote: it lands as a recording, then one tap sends it to Owners or To do ---------- */
+let pasted = '';
+function add(t) {
+  t = (t || '').trim(); if (!t) return false;
+  pasted = t; go('record'); hand(); return true;
 }
-$('oCopy').onclick = async () => { try { await navigator.clipboard.writeText(link); $('oCopy').textContent = 'Copied'; } catch (e) { $('oCopy').textContent = 'Could not copy. Open the page and share it'; } setTimeout(() => { $('oCopy').textContent = 'Copy link for the owner'; }, 2500); };
-$('oRetry').onclick = owner;
-$('oSet').onclick = () => go('connect');
-$('oWrite').onclick = () => go('write');
+function hand() { const w = pa() && frames[PA].el.contentWindow; if (!pasted || !w) return; const t = pasted; pasted = ''; w.scrollTo(0, 0); w.paAdd(t); }   // waits for the app if it is still opening
+$('tPaste').onclick = async () => {
+  if (!awake) wake();
+  let t = null; try { t = await navigator.clipboard.readText(); } catch (e) {}
+  if (!add(t)) { $('pIn').value = ''; $('pasteS').hidden = false; }
+};
+$('pGo').onclick = () => { if (add($('pIn').value)) $('pasteS').hidden = true; else $('pIn').focus(); };
+$('pNo').onclick = () => { $('pasteS').hidden = true; };
+
+/* ---------- vendor messages waiting for you, and whether the better dictation is switched on ---------- */
+async function news_() {
+  if (!awake || !inside || document.hidden || !HQ.key('staff')) return;
+  try { news = (await HQ.call(['staff'], 'inbox')).list.filter(m => m.status === 'NEW').length; } catch (e) {}
+}
+async function hello() {
+  if (!HQ.key('staff')) return;
+  try { const r = await HQ.call(['staff'], 'hello'), k = get('hq.keys'); k.voice = !!r.voice; put('hq.keys', k); if (!$('talk').hidden) ask(); } catch (e) {}
+}
+setInterval(news_, 180000);
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data) return;
+  if (e.data.hq && byId(e.data.hq)) go(e.data.hq);
+  if (Number.isInteger(e.data.hqNew)) { news = e.data.hqNew; tick(); }
+});
 
 /* ---------- connect this phone: one place for both links ---------- */
 function links() {
   const l = linked(), set = (id, ok) => { $(id).textContent = ok ? 'Connected' : 'Not yet'; $(id).className = ok ? 'ok' : ''; };
-  set('cPa', l.pa); set('cTk', l.tk);
+  set('cPa', l.pa); set('cTk', l.tk); set('cHq', l.hq);
 }
 function connect(t) {
   t = (t || '').trim(); let m;
-  if ((m = t.match(/#connect=([^\s&]+)/))) {
+  if (/#join=/.test(t)) {
+    const who = HQ.join(t); if (who === 'staff') { ['log', 'vendors', 'here'].forEach(i => drop(byId(i).src)); links(); hello(); news_(); return 'Owners and Vendors connected.'; }
+    if (who) return 'That is the ' + who + "s' link. You need link 1.";
+  } else if ((m = t.match(/#connect=([^\s&]+)/))) {
     let o = null; try { o = JSON.parse(atob(decodeURIComponent(m[1]))); } catch (e) {}
-    if (o && o.k && script(o.u)) { stop(); drop(PA); link = ''; open(REC, PA + '#connect=' + m[1]); go('record'); return ''; }   // the app reads it, tests it and loads your data
+    if (o && o.k && script(o.u)) { stop(); drop(PA); open(REC, PA + '#connect=' + m[1]); go('record'); return ''; }   // the app reads it, tests it and loads your data
   } else if ((m = t.match(/[?&]connect=([^\s&#]+)/))) {
     let u = ''; try { u = decodeURIComponent(m[1]); } catch (e) {}
-    if (script(u)) { put('tk-script-url', u); drop(TK); drop(TK + 'dashboard.html'); links(); return 'Checklist and Dashboard connected.'; }
+    if (script(u)) { put('tk-script-url', u); drop(TK); drop(TK + 'dashboard.html'); links(); return 'Checklist connected.'; }
   }
-  return t ? 'That is not one of the two links above. Copy it again and retry.' : 'Nothing copied yet. Copy a link first.';
+  return t ? 'That is not one of the links above. Copy it again and retry.' : 'Nothing copied yet. Copy a link first.';
 }
 $('cPaste').onclick = async () => {
   let t; try { t = await navigator.clipboard.readText(); } catch (e) { $('cMsg').textContent = 'Press and hold in the box below, then tap Paste.'; return; }
@@ -353,23 +375,11 @@ $('cPaste').onclick = async () => {
 $('cIn').oninput = () => { const v = $('cIn').value; if (v.length < 12) return; const r = connect(v); $('cMsg').textContent = r; if (!r || /connected\.$/.test(r)) $('cIn').value = ''; };
 
 /* ---------- buttons ---------- */
-const more = on => {
-  $('shade').hidden = !on; if (!on) return;
-  $('sFull').hidden = $('sReload').hidden = !cur.src;
-  if (cur.src) $('sFull').href = cur.src + (cur.src === PA ? '#' + cur.press : '');
-};
 $('bar').onclick = e => { const b = e.target.closest('[data-v]'); if (b) go(b.dataset.v); };
-$('more').onclick = () => more(true);
-$('tiles').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { more(false); go(b.dataset.v); } };
-$('sClose').onclick = () => more(false);
-$('sReload').onclick = () => { more(false); reload(); };
-$('sFull').onclick = () => { more(false); setTimeout(sleep, 0); };                 // the full screen window takes over
 $('tipGo').onclick = () => { $('tip').hidden = true; setTimeout(sleep, 0); };
 $('tipX').onclick = () => { $('tip').hidden = true; };
-$('shade').onclick = e => { if (e.target === $('shade')) more(false); };
 $('wGo').onclick = () => { if (awake) reload(); else wake(); };
-document.addEventListener('keydown', e => { if (e.key === 'Escape') more(false); });
-window.addEventListener('online', () => { const f = cur.src && frames[cur.src]; if (f && f.bad) reload(); });
+window.addEventListener('online', () => { const f = cur && cur.src && frames[cur.src]; if (f && f.bad) reload(); });
 
 /* ---------- keyboard: hide the bar and keep the box you type in above the keys ---------- */
 const vv = window.visualViewport;
@@ -378,10 +388,27 @@ if (vv) vv.addEventListener('resize', () => {
   document.body.classList.toggle('kb', kb); document.body.style.height = kb ? vv.height + 'px' : ''; window.scrollTo(0, 0);
 });
 
+/* ---------- the three doors. The choice is remembered, so your icon opens straight on Record next time ---------- */
+let inside = false;
+const door = on => { $('doors').hidden = !on; };
+$('doors').onclick = e => {
+  const b = e.target.closest('[data-door]'); if (!b) return; const d = b.dataset.door; put('hq.door', d);
+  if (d === 'staff') enter(); else { if (inside) sleep(); location.href = d === 'owner' ? 'owners/' : 'vendors/'; }
+};
+$('tDoor').onclick = () => door(true);
+function enter() { door(false); if (inside) return; inside = true; put('hq.window', ME); arrive(); warm(); tick(); hello(); setTimeout(news_, 2500); }
+
 /* ---------- start ---------- */
 function arrive() { go(location.hash.slice(1)); if (cur === REC) ask(); }
-window.addEventListener('hashchange', arrive);
-put('hq.window', ME); arrive(); warm(); tick();
+function start() {
+  const r = HQ.join(location.hash), d = get('hq.door');
+  if (r) { history.replaceState(null, '', location.pathname); if (r !== 'staff') { put('hq.door', r); return location.replace(r + 's/'); } put('hq.door', r); enter(); go('connect'); $('cMsg').textContent = 'Owners and Vendors connected.'; return; }
+  if (d === 'staff') return enter();
+  if (d === 'owner' || d === 'vendor') return location.replace(d + 's/');
+  door(true);
+}
+window.addEventListener('hashchange', () => { if (/^#join=/.test(location.hash)) { const r = HQ.join(location.hash); history.replaceState(null, '', '#connect'); if (r === 'staff') { enter(); drop(byId('log').src); drop(byId('vendors').src); drop(byId('here').src); } } if (inside) arrive(); });
+start();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>

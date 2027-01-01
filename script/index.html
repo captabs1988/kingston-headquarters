@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Set up the Headquarters script</title>
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../hq.css">
+<style>ol{padding-left:26px;margin:18px 0}li{margin:16px 0;padding-left:4px}li::marker{font-weight:800}#code{width:100%;height:200px;font:13px/1.4 ui-monospace,monospace}h2{font-size:26px;margin:30px 0 8px}</style>
+</head>
+<body>
+<header><div><h1>Set up once, about 5 minutes</h1></div></header>
+<main>
+<p class="note">Best on a laptop. It adds one new Google script. Your other four scripts stay as they are.</p>
+<button class="btn pri" id="b" disabled>Loading</button><p id="s" role="status"></p>
+<textarea id="code" readonly hidden aria-label="The script"></textarea>
+<ol>
+<li>Tap <b>Copy the script</b>.</li>
+<li>Open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">a new Google script</a>, signed in to the account that owns the Kingston folder. Name it <b>Kingston HQ</b>.</li>
+<li>Delete what is there, paste, and tap <b>Save</b>.</li>
+<li>Pick <b>setup</b> in the menu next to Run. Tap <b>Run</b>. Google asks for permission: your account, Advanced, Go to Kingston HQ, <b>Allow</b>. The log should say <b>READY</b>.</li>
+<li>Tap <b>Deploy</b>, <b>New deployment</b>, the gear, <b>Web app</b>. Execute as: <b>Me</b>. Who has access: <b>Anyone</b>. Tap <b>Deploy</b>.</li>
+<li>Open the web app link it gives you. <b>3 links arrive in your email.</b></li>
+<li>On your iPhone, open <b>link 1</b> in the browser you use for Kingston HQ. Done.</li>
+</ol>
+<h2>Stop the old cleaning documents</h2>
+<p>Cleaning reports now go to a Google Sheet called <b>Cleaning reports</b>, in the "5. Cleaning" folder. To stop the old daily documents: open <a href="https://script.google.com/home/triggers" target="_blank" rel="noopener">your script timers</a>, find <b>nightly</b> in the project <b>TK Cleaning</b>, tap the three dots, <b>Delete trigger</b>. Keep the one in Kingston HQ.</p>
+<h2>Better dictation (optional)</h2>
+<p>This puts ChatGPT's listening inside the Record button, so you can stop copying and pasting. It needs an OpenAI API key with a little credit. That is separate from a ChatGPT subscription.</p>
+<ol><li>Make a key at <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com</a>.</li><li>In the Kingston HQ script: <b>Project Settings</b>, <b>Script properties</b>, <b>Add</b>. Property: <b>OPENAI_KEY</b>. Value: your key. Save.</li><li>Close and open Kingston HQ on your iPhone.</li></ol>
+<p class="note">Never paste the key into a chat, GitHub or a message.</p>
+</main>
+<script>
+{
+const b = document.getElementById('b'), s = document.getElementById('s'), t = document.getElementById('code'); let code = '';
+fetch('Code.gs', { cache: 'no-store' }).then(r => { if (!r.ok) throw 0; return r.text(); }).then(x => { if (!x.includes('function doPost')) throw 0; code = x; b.disabled = false; b.textContent = 'Copy the script'; }).catch(() => { b.textContent = 'Could not load. Reload this page'; });
+b.onclick = async () => { try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; s.textContent = 'Now do step 2.'; } catch (e) { t.hidden = false; t.value = code; t.select(); s.textContent = 'Select all of the box below and copy it.'; } };
+}
+</script>
+</body>
+</html>

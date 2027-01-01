@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#08211d">
+<meta name="apple-mobile-web-app-title" content="Kingston">
+<link rel="apple-touch-icon" href="../icon.png">
+<link rel="icon" href="../icon.png">
+<title>Vendors, Terminal Kingston</title>
+<link rel="stylesheet" href="../hq.css">
+<style>
+.big3{display:grid;gap:10px;margin-bottom:14px}
+.big3 button{display:flex;align-items:center;gap:16px;min-height:88px;padding:12px 18px;border:1px solid var(--line);border-radius:18px;background:var(--card);text-align:left}
+.big3 svg{width:36px;height:36px;flex:none;color:var(--ok)}.big3 b{display:block;font:700 26px/1.1 'Barlow Condensed',sans-serif}.big3 span span{color:var(--mute);font-size:16px}
+.back{display:inline-flex;align-items:center;min-height:48px;margin:0 0 6px;padding:0 14px 0 4px;border:0;background:none;font-weight:700}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}.seg button{min-height:54px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-weight:700}.seg button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+.seg.s2{grid-template-columns:1fr 1fr}
+.me{display:flex;align-items:center;gap:12px}.me div{flex:1}.me b{display:block;font:700 23px/1.1 'Barlow Condensed',sans-serif}.me .btn{width:auto;margin:0;min-width:118px}
+.frame{width:100%;height:420px;border:0;border-radius:14px;background:var(--card);margin-bottom:12px}
+.msg b{font-size:15px;color:var(--mute)}.msg p{margin:4px 0 12px;white-space:pre-line;overflow-wrap:anywhere}.msg .btn{margin:0}
+.msg.old{opacity:.75}
+</style>
+</head>
+<body>
+<header><div><div style="flex:1"><h1>Terminal Kingston</h1><p>Vendors</p></div><span id="homeBox"></span></div></header>
+<main id="main"></main>
+<script src="../hq.js"></script>
+<script>
+{
+const { get, put, esc, nice, inside } = HQ, $ = i => document.getElementById(i), main = $('main');
+const OFFICE = inside && !/[?&]look/.test(location.search), WHO = OFFICE ? ['staff'] : ['vendor', 'staff'];
+const TAGS = ['Toilets', 'Cleaning', 'Bins', 'Kayana', 'Electricity', 'Water or gas', 'Customers', 'Other'];
+const ICON = { clean: '<path d="M19 4l-7 8M9.5 10.5l5 4.5-3 6H4c2-2 2.5-6 5.5-10.5z"/>', tell: '<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/>', music: '<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>' };
+let STALLS = [], me = get('hq.stall') || '', now = null, page = '', T = blank();
+function blank() { return { kind: '', tag: '', text: '', anon: null, name: get('hq.stall') || '' }; }
+HQ.arrive('vendor');
+$('homeBox').innerHTML = HQ.HOME; $('home').onclick = HQ.home;
+const fail = e => { if (e.message === 'join') lock(); else HQ.toast(e.message); };
+const back = '<button class="back" data-go="">‹ Back</button>';
+function lock() { if (OFFICE) main.innerHTML = '<div class="card"><h2 style="font-size:28px;margin-bottom:8px">One step left</h2><p class="note">The vendors\' page needs the new Google script. It takes about 5 minutes on a laptop, once.</p><a class="btn pri" href="../script/" target="_blank" rel="noopener" style="margin:0">Show me the steps</a></div>'; else HQ.lock(main, 'vendor', start); }
+
+/* ---------- the vendors' side ---------- */
+const VIEW = {
+  '': () => { main.innerHTML = (me ? `<section class="card me"><div><b>${esc(me)}</b><span class="mute">${now ? (now.w === 'IN' ? 'Arrived at ' : 'Left at ') + esc(now.t) : 'Not in yet today'}</span></div><button class="btn pri" data-io="${now && now.w === 'IN' ? 'OUT' : 'IN'}">${now && now.w === 'IN' ? "I'm leaving" : "I'm here"}</button></section>` : '') +
+    `<div class="big3">${[['clean', 'Cleaning', 'See what was cleaned and when'], ['tell', 'Tell us', 'A complaint, an idea or feedback'], ['music', 'Music', 'Volume and song requests']].map(b => `<button data-go="${b[0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[b[0]]}</svg><span><b>${b[1]}</b><span>${b[2]}</span></span></button>`).join('')}</div>` +
+    `<button class="btn" data-go="stall">${me ? 'Change stall' : 'Choose your stall to log in and out'}</button>`; },
+  stall: () => { main.innerHTML = back + `<h2 style="font-size:30px;margin-bottom:12px">Which stall are you?</h2><div class="chips">${STALLS.map(s => `<button class="chip" data-stall="${esc(s)}" aria-pressed="${s === me}">${esc(s)}</button>`).join('')}</div><input class="in" id="stallIn" placeholder="Another name" aria-label="Another name" maxlength="40"><button class="btn pri" id="stallGo">Save</button>`; },
+  clean: async () => { main.innerHTML = back + '<h2 style="font-size:30px">Cleaning</h2><div id="box"><p class="card" style="margin-top:12px" role="status">Loading</p></div>';
+    try { const r = await HQ.call(WHO, 'feed', { days: 7, only: 'clean' }), l = r.items.filter(x => /clean|toilet/.test(x.k) && !/Customer report|Toilet cleaned/.test(x.g)).map(x => ({ ...x, w: '' })); if (page !== 'clean') return;
+      $('box').innerHTML = [...new Set(l.map(x => x.d))].map(d => `<h3 class="day">${d === r.today ? 'Today' : nice(d, { weekday: 'long' })}<small>${nice(d, { day: 'numeric', month: 'long' })}</small></h3><div class="log">${HQ.log(l.filter(x => x.d === d))}</div>`).join('') || '<p class="card" style="margin-top:12px">No cleaning logged in the last 7 days.</p>'; HQ.photos($('box'), WHO);
+    } catch (e) { if (e.message === 'join') return lock(); if (page === 'clean') $('box').innerHTML = `<div class="card" style="margin-top:12px"><p class="bad">${esc(e.message)}</p><button class="btn pri" data-go="clean">Try again</button></div>`; } },
+  tell: () => { const on = (a, b) => a === b ? 'true' : 'false';
+    main.innerHTML = back + `<h2 style="font-size:30px;margin-bottom:12px">Tell us</h2><div class="seg" role="group" aria-label="Type">${['Complaint', 'Suggestion', 'Feedback'].map(k => `<button data-kind="${k}" aria-pressed="${on(k, T.kind)}">${k}</button>`).join('')}</div>
+    <span class="lab">What is it about?</span><div class="chips">${TAGS.map(t => `<button class="chip" data-tag="${t}" aria-pressed="${on(t, T.tag)}">${t}</button>`).join('')}</div>
+    <textarea class="in" id="tText" maxlength="1500" placeholder="Write it here" aria-label="Your message">${esc(T.text)}</textarea>
+    <div class="seg s2" role="group" aria-label="Name"><button data-anon="1" aria-pressed="${on(T.anon, true)}">No name</button><button data-anon="0" aria-pressed="${on(T.anon, false)}">Add my name</button></div>
+    ${T.anon === false ? `<input class="in" id="tName" maxlength="60" placeholder="Your name or stall" aria-label="Your name or stall" value="${esc(T.name)}">` : ''}
+    <p class="note">The site manager reads it first, then passes it to the owners.${T.anon === true ? ' Your name is not saved, so nobody can reply to you.' : ''}</p><p class="bad" id="tNo" role="status"></p><button class="btn pri" id="tSend">Send</button>`; },
+  sent: () => { main.innerHTML = `<div class="card"><h2 style="font-size:30px;margin-bottom:8px">Sent. Thank you</h2><p class="note">The site manager has it now.</p><button class="btn pri" data-go="" style="margin:0">Done</button></div>`; },
+  music: async () => { main.innerHTML = back + '<h2 style="font-size:30px;margin-bottom:12px">Music</h2><div id="box"><p class="card" role="status">Loading</p></div>';
+    try { const l = (await HQ.call(WHO, 'music')).list; if (page !== 'music') return;
+      $('box').innerHTML = l.map(x => x.e ? `<span class="lab">${esc(x.n)}</span><iframe class="frame" src="${esc(x.u)}" title="${esc(x.n)}" allow="autoplay; encrypted-media; clipboard-write; fullscreen" loading="lazy" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms"></iframe>` : `<a class="btn pri" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">${esc(x.n)}</a>`).join('') || '<p class="card">Nothing here yet. The site manager is adding it.</p>';
+    } catch (e) { if (e.message === 'join') return lock(); if (page === 'music') $('box').innerHTML = `<div class="card"><p class="bad">${esc(e.message)}</p><button class="btn pri" data-go="music">Try again</button></div>`; } },
+};
+function go(p) { page = p; scrollTo(0, 0); VIEW[p](); }
+async function start() {
+  if (!WHO.some(w => HQ.key(w))) return lock();
+  if (OFFICE) return office(); go('');
+  try { STALLS = (await HQ.call(WHO, 'hello')).stalls; if (me) now = (await HQ.call(WHO, 'mine', { n: me })).now; if (page === '' || page === 'stall') VIEW[page](); } catch (e) { fail(e); }
+}
+async function stall(n) { n = n.trim(); if (!n) return; me = n; now = null; put('hq.stall', n); T.name = n; go(''); try { now = (await HQ.call(WHO, 'mine', { n })).now; if (page === '') VIEW[''](); } catch (e) { fail(e); } }
+
+/* ---------- the site manager's side, inside Headquarters: messages first, then the links and the music buttons ---------- */
+let BOX = [], MUSIC = [], addOn = false;
+async function office(quiet) {
+  if (!quiet) main.innerHTML = '<p class="card" role="status">Loading</p>';
+  try { BOX = (await HQ.call(WHO, 'inbox')).list; if (!quiet) MUSIC = (await HQ.call(WHO, 'music')).list; if (quiet && document.activeElement && document.activeElement.matches('input')) return; drawOffice(); }
+  catch (e) { if (e.message === 'join') return lock(); if (!quiet) main.innerHTML = `<div class="card"><p class="bad">${esc(e.message)}</p><button class="btn pri" id="again" style="margin:0">Try again</button></div>`; }
+}
+function drawOffice() {
+  const fresh = BOX.filter(m => m.status === 'NEW'), old = BOX.filter(m => m.status !== 'NEW'), head = m => `<b>${esc(m.kind)}${m.tag ? ', ' + esc(m.tag) : ''}<br>${esc(nice(m.date, { weekday: 'short', day: 'numeric', month: 'short' }))} ${esc(m.time)}, ${esc(m.name || 'no name given')}</b><p>${esc(m.text)}</p>`;
+  main.innerHTML = `<h2 class="day" style="margin-top:6px">New messages<small>only you see these</small></h2>` + (fresh.map(m => `<section class="card msg">${head(m)}<div class="two"><button class="btn pri" data-mark="SENT" data-id="${esc(m.id)}">Send to owners</button><button class="btn" data-mark="DONE" data-id="${esc(m.id)}">Keep, done</button></div></section>`).join('') || '<p class="card">No new messages.</p>') +
+  (old.length ? `<details><summary class="btn">Earlier messages (${old.length})</summary>${old.map(m => `<section class="card msg old">${head(m)}<p class="${m.sentDate ? 'okc' : 'mute'}" style="margin-bottom:10px"><b style="color:inherit">${m.sentDate ? 'Sent to owners ' + esc(nice(m.sentDate, { day: 'numeric', month: 'short' })) + ' ' + esc(m.sentTime) : 'Kept, not sent'}</b></p><button class="btn" data-mark="${m.sentDate ? 'NEW' : 'SENT'}" data-id="${esc(m.id)}">${m.sentDate ? 'Take it back from the owners' : 'Send to owners'}</button></section>`).join('')}</details>` : '') +
+  `<h2 class="day">Vendors' page</h2><div class="two"><button class="btn" id="vCopy">Copy their link</button><a class="btn" href="./?look" target="_blank" rel="noopener">See their page</a></div>
+  <h2 class="day">Their Music buttons</h2>${MUSIC.map((x, i) => `<section class="card me"><div><b>${esc(x.n)}</b><span class="mute" style="overflow-wrap:anywhere;font-size:15px">${x.e ? 'Shown on the page' : 'Opens a link'}</span></div><button class="btn" data-cut="${i}">Remove</button></section>`).join('')}` +
+  (addOn ? `<section class="card"><input class="in" id="mName" maxlength="40" placeholder="Name, for example: Join the Jam" aria-label="Name"><input class="in" id="mUrl" placeholder="Paste a link or an embed code" aria-label="Link or embed code" autocomplete="off" autocapitalize="off"><p class="bad" id="mNo" role="status"></p><button class="btn pri" id="mSave" style="margin:0">Save</button></section>` : MUSIC.length < 8 ? '<button class="btn" id="mAdd">Add a music button</button>' : '');
+  parent.postMessage({ hqNew: fresh.length }, location.origin);
+}
+async function music(list, ok) { try { MUSIC = (await HQ.call(WHO, 'setmusic', { list })).list; addOn = false; drawOffice(); HQ.toast(ok); } catch (e) { fail(e); } }
+
+main.addEventListener('input', e => { if (e.target.id === 'tText') T.text = e.target.value; if (e.target.id === 'tName') T.name = e.target.value; });
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if ('go' in d) go(d.go);
+  if (d.stall) stall(d.stall);
+  if (b.id === 'stallGo') stall($('stallIn').value);
+  if (d.io) { b.disabled = true; try { now = (await HQ.call(WHO, 'inout', { n: me, g: 'Vendor', w: d.io })).now; HQ.toast(d.io === 'IN' ? 'Logged in at ' + now.t : 'Logged out at ' + now.t); } catch (x) { fail(x); } if (page === '' && !document.getElementById('joinIn')) VIEW[''](); }
+  if (d.kind) { T.kind = d.kind; VIEW.tell(); }
+  if (d.tag) { T.tag = T.tag === d.tag ? '' : d.tag; VIEW.tell(); }
+  if (d.anon) { T.anon = d.anon === '1'; VIEW.tell(); }
+  if (b.id === 'tSend') {
+    const no = !T.kind ? 'Choose complaint, suggestion or feedback.' : !T.text.trim() ? 'Write your message first.' : T.anon === null ? 'Choose "No name" or "Add my name".' : T.anon === false && !T.name.trim() ? 'Write your name, or choose "No name".' : '';
+    if (no) { $('tNo').textContent = no; return; }
+    b.disabled = true; b.textContent = 'Sending'; try { await HQ.call(WHO, 'say', { kind: T.kind, tag: T.tag, text: T.text, name: T.anon ? '' : T.name }); T = blank(); go('sent'); } catch (x) { if (x.message === 'join') return lock(); $('tNo').textContent = x.message + '. Your message is still here.'; b.disabled = false; b.textContent = 'Send'; }
+  }
+  if (b.id === 'again') office();
+  if (d.mark) { b.disabled = true; try { await HQ.call(WHO, 'mark', { id: d.id, to: d.mark }); HQ.toast(d.mark === 'SENT' ? 'The owners can see it now' : d.mark === 'NEW' ? 'Taken back' : 'Done'); await office(true); } catch (x) { b.disabled = false; fail(x); } }
+  if (b.id === 'vCopy') { b.disabled = true; try { HQ.copy((await HQ.call(WHO, 'links')).links.vendor, 'Copied. Send it to the vendors'); } catch (x) { fail(x); } b.disabled = false; }
+  if (b.id === 'mAdd') { addOn = true; drawOffice(); $('mName').focus(); }
+  if (d.cut) music(MUSIC.filter((x, i) => i !== +d.cut), 'Removed');
+  if (b.id === 'mSave') {
+    const raw = $('mUrl').value.trim(), em = raw.match(/<iframe[^>]*\ssrc=["']([^"']+)["']/i), u = (em ? em[1] : raw).replace(/&amp;/g, '&'), n = $('mName').value.trim();
+    if (!n || !/^https:\/\/[^\s"'<>]+$/.test(u)) { $('mNo').textContent = n ? 'That link does not work. It must start with https://' : 'Give it a name first.'; return; }
+    b.disabled = true; music([...MUSIC, { n, u, e: !!em }], 'Added. Vendors see it now');
+  }
+});
+if (OFFICE) setInterval(() => { if (!document.hidden && BOX && !main.querySelector('details[open]') && !addOn && !document.querySelector('#joinIn')) office(true); }, 60000);
+start();
+}
+</script>
+</body>
+</html>

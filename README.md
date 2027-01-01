@@ -1,27 +1,41 @@
 # Terminal Kingston Headquarters
 
-One front door for every Terminal Kingston app. This repo is only the frame: each button shows the live app from its own repo, so nothing is copied and nothing can go out of date.
+One front door for every Terminal Kingston app: https://captabs1988.github.io/kingston-headquarters/
 
-App: https://captabs1988.github.io/kingston-headquarters/
+It asks once: **Owner, Staff or Vendor?** The phone remembers the answer. The house button goes back to the three doors.
 
-Buttons along the bottom, in the same order as the iPhone widget: **Checklist, Cleaning, To do, More, Record**.
+| Door | What they get |
+|---|---|
+| Owner | Live log of everything: briefings, daily reports, toilets, cleaning with photos, supplies, arrivals, vendor messages, edits. Read only |
+| Staff | Checklist, Cleaning, To do, Owners, Record |
+| Vendor | Log in and out, cleaning log, tell us (with or without a name), music |
+
+## Staff buttons
 
 | Button | What it shows | Where to change it |
 |---|---|---|
-| Record | Tap to talk, tap again to stop. Works from any screen | `personal-assistant/index.html` |
+| Record | Tap to talk, or **Paste from ChatGPT**. Then one tap: Owners, To do or Both | `personal-assistant/index.html` |
 | To do | Personal Assistant, To do | `personal-assistant/index.html` |
+| Owners > My updates | Drafts and what you sent | `personal-assistant/index.html` |
+| Owners > Live log | Exactly what the owners see | `owners/` here |
+| Owners > Vendors | Vendor messages. Only you see them until you tap Send to owners. Also the vendors' link and music buttons | `vendors/` here |
+| Who is here | Staff and vendors, arrived and left | `here/` here |
 | Checklist | Daily Checklist. Shows ! when an alarm or a toilet report is waiting | `Kingston/index.html` |
 | Cleaning | Cleaning app | `Kingston/cleaning.html` |
-| More > Recordings, Briefings | Personal Assistant | `personal-assistant/index.html` |
-| More > Owner | Open or copy the owner's page, write owner updates | `personal-assistant/apps-script` |
-| More > Toilets, Dashboard | Customer toilet reports, shifts, temperatures, faults, supplies | `Kingston/dashboard.html` |
-| More > Connect phone | Paste the two private links once per phone | `index.html` here |
 
-Open one screen directly: add `#record`, `#checklist`, `#cleaning`, `#todo`, `#briefings`, `#owner`, `#toilets`, `#dashboard` or `#connect` to the link.
+Open one screen directly: add `#record`, `#checklist`, `#cleaning`, `#todo`, `#owners`, `#log`, `#vendors`, `#here`, `#toilets`, `#dashboard` or `#connect` to the link.
+
+## The Google script
+
+`script/Code.gs` is one new script. Set-up steps and a copy button: https://captabs1988.github.io/kingston-headquarters/script/
+
+- It only reads the checklist, toilet, cleaning and briefing sheets. Those scripts stay as they are.
+- It writes two sheets of its own: **Kingston Headquarters** (vendor messages, arrivals) and **Cleaning reports** (made again every night).
+- Each door has its own private link with its own code. `newCodes` in the script changes the owners' and vendors' codes.
 
 ## One Home Screen icon
 
-Open https://captabs1988.github.io/kingston-headquarters/add/ in Safari and add **Kingston HQ** with **Open as Web App** switched off. It opens on the red Record screen, with every other app along the bottom. On iPhone only Safari can turn speech into text: not Chrome, and not web apps on the Home Screen. Icon pictures: [Phosphor Icons](https://phosphoricons.com) (MIT licence).
+Open https://captabs1988.github.io/kingston-headquarters/add/ in Safari and add **Kingston HQ** with **Open as Web App** switched off. Icon pictures: [Phosphor Icons](https://phosphoricons.com) (MIT licence).
 
 ## Safety built in
 
@@ -32,5 +46,4 @@ Open https://captabs1988.github.io/kingston-headquarters/add/ in Safari and add 
 ## Keep in mind
 
 - Do not delete or rename the `Kingston` and `personal-assistant` repos. The buttons, the Google scripts and the printed QR posters use their addresses.
-- Google Sheets, Drive folders and all 4 Google scripts stay as they are.
-- This repo is public. Never put passwords, keys or the owner's private link in it.
+- This repo is public. Never put passwords, keys, codes or private links in it.

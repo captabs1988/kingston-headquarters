@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#08211d">
+<meta name="apple-mobile-web-app-title" content="Kingston">
+<link rel="apple-touch-icon" href="../icon.png">
+<link rel="icon" href="../icon.png">
+<title>Owners, Terminal Kingston</title>
+<link rel="stylesheet" href="../hq.css">
+<style>
+#new{position:sticky;top:10px;z-index:3;box-shadow:0 8px 20px -8px #0009}
+#live{display:flex;align-items:center;gap:8px}#live::before{content:"";width:9px;height:9px;border-radius:50%;background:#6fd3a0;flex:none}#live.off::before{background:#ffd04a}
+.in-hq .livein{display:flex;justify-content:space-between;margin:0 4px 10px;font-size:15px;color:var(--mute)}.livein{display:none}
+</style>
+</head>
+<body>
+<header><div><div style="flex:1"><h1>Terminal Kingston</h1><p id="live" class="off">Loading</p></div><span id="homeBox"></span></div></header>
+<main id="main"></main>
+<script src="../hq.js"></script>
+<script>
+{
+const { get, put, esc, nice, inside } = HQ, main = document.getElementById('main'), WHO = inside ? ['staff', 'owner'] : ['owner', 'staff'];
+const has = k => x => x.k.split(' ').includes(k);
+const SHOW = [['all', 'All logs', () => true], ['brief', 'Briefings', has('brief')], ['report', 'Daily reports', () => false], ['toilet', 'Toilets', has('toilet')], ['clean', 'Cleaning', has('clean')], ['supply', 'Supplies', has('supply')], ['people', 'Arrivals', has('people')], ['vendor', 'Vendors', has('vendor')], ['edit', 'Edits', has('edit')], ['fault', 'Faults', has('fault')]];
+let show = get('hq.show') || 'all', days = 3, D = null, sig = '', waiting = null, busy = false, err = '';
+if (!SHOW.some(s => s[0] === show)) show = 'all';
+HQ.arrive('owner');
+document.getElementById('homeBox').innerHTML = HQ.HOME; document.getElementById('home').onclick = HQ.home;
+
+const NONE = { all: 'Nothing logged in these days.', brief: 'No briefings in these days.', report: 'No daily reports in these days.', toilet: 'No toilet updates in these days.', clean: 'No cleaning logged in these days.', supply: 'No supplies check in these days. It is done once a week.', people: 'Nobody logged in or out in these days.', vendor: 'No vendor messages in these days.', edit: 'Nothing was edited in these days.', fault: 'No faults in these days.' };
+const dayName = d => d === D.today ? 'Today' : nice(d, { weekday: 'long' });
+function report(r) {
+  const n = r.missed.length, rows = [r.start && 'Opened ' + esc(r.start), r.end ? 'Closed ' + esc(r.end) : r.d === D.today ? 'Still open' : 'Not closed in the app', r.lead && esc(r.lead)].filter(Boolean).join(', ');
+  return `<section class="card rep"><strong>${r.pct}%</strong><h3>Daily checklist</h3><p>${rows}</p><div>` +
+    (r.order ? `<p class="bad" style="margin-top:8px"><b>To order:</b> ${esc(r.order)}</p>` : '') + (r.incidents ? `<p style="margin-top:8px"><b>Incidents:</b> ${esc(r.incidents)}</p>` : '') + (r.handover ? `<p style="margin-top:8px"><b>Handover:</b> ${esc(r.handover)}</p>` : '') +
+    (n ? `<details><summary>${n} ${n === 1 ? 'step' : 'steps'} ${r.end || r.d !== D.today ? 'not done' : 'left to do'}</summary><ul>${r.missed.map(m => `<li>${esc(m)}</li>`).join('')}</ul></details>` : '') +
+    (r.end ? `<button class="btn" data-pdf="${esc(r.d)}">Open the full report (PDF)</button>` : '') + '</div></section>';
+}
+function draw() {
+  const shown = D.items.filter(SHOW.find(s => s[0] === show)[2]), dates = [...new Set([...(show === 'report' ? [] : shown.map(x => x.d)), ...(show === 'all' || show === 'report' ? D.reports.map(r => r.d) : [])])].sort().reverse();
+  main.innerHTML = `<p class="livein"><span id="live2"></span></p><button class="btn pri" id="new" hidden>Show new updates</button>
+  <div class="chips" role="group" aria-label="Show">${SHOW.filter(s => s[0] !== 'fault' || show === 'fault' || D.items.some(has('fault'))).map(s => `<button class="chip" data-show="${s[0]}" aria-pressed="${s[0] === show}">${s[1]}</button>`).join('')}</div>` +
+  (D.bad.length ? `<p class="card bad">Could not read: ${esc(D.bad.join(', '))}. The rest is up to date.</p>` : '') +
+  dates.map(d => { const r = D.reports.find(x => x.d === d), l = shown.filter(x => x.d === d);
+    return `<h2 class="day">${esc(dayName(d))}<small>${esc(nice(d, { day: 'numeric', month: 'long' }))}</small></h2>` + (r && (show === 'all' || show === 'report') ? report(r) : '') + (l.length && show !== 'report' ? `<div class="log">${HQ.log(l)}</div>` : ''); }).join('') +
+  (dates.length ? '' : `<p class="card">${NONE[show]}</p>`) +
+  `<button class="btn" id="older" ${days >= 62 ? 'hidden' : ''}>Show earlier days</button>` +
+  (inside ? `<h2 class="day">For you</h2><button class="btn" data-copy="owner">Copy the owners' link</button><div class="two"><button class="btn" data-hq="dashboard">Full dashboard</button><button class="btn" data-hq="toilets">Toilet reports</button></div>` : '');
+  HQ.photos(main, WHO); stamp();
+}
+function stamp() {
+  const t = err || 'Live, updated ' + new Date(D ? D.at : Date.now()).toTimeString().slice(0, 5);
+  const l = document.getElementById('live'), m = document.getElementById('live2'); l.textContent = t; l.className = err ? 'off' : ''; if (m) m.textContent = inside ? (err || 'This is what the owners see. ' + t) : t;
+}
+async function load(quiet) {
+  if (busy) return; busy = true;
+  try {
+    const r = await HQ.call(WHO, 'feed', { days }); err = '';
+    const s = JSON.stringify([r.items, r.reports, r.bad]);
+    if (s === sig) { D.at = r.at; D.today = r.today; stamp(); }
+    else if (quiet && D && (scrollY > 260 || main.querySelector('details[open]') || document.querySelector('.big'))) { waiting = [r, s]; document.getElementById('new').hidden = false; err = ''; stamp(); }
+    else use(r, s);
+  } catch (e) {
+    if (e.message === 'join') { D = null; busy = false; document.getElementById('live').textContent = 'Not open on this phone yet'; return inside ? setup() : HQ.lock(main, 'owner', start); }
+    err = e.message; if (D) stamp(); else { main.innerHTML = `<div class="card"><p class="bad">${esc(err)}</p><button class="btn pri" id="again" style="margin:0">Try again</button></div>`; stamp(); }
+  }
+  busy = false;
+}
+function use(r, s) { D = r; sig = s; waiting = null; draw(); if (days === 3) put('hq.feed', r); }
+function setup() { main.innerHTML = `<div class="card"><h2 style="font-size:28px;margin-bottom:8px">One step left</h2><p class="note">The owners' log and the vendors' page need one new Google script. It takes about 5 minutes on a laptop, once.</p><a class="btn pri" href="../script/" target="_blank" rel="noopener">Show me the steps</a><p class="note" style="margin:14px 0 8px">Already done? Paste link 1 from your email:</p><input class="in" id="joinIn" placeholder="Paste your link" aria-label="Paste your link" autocomplete="off"><p class="bad" id="joinNo" role="status"></p></div>`;
+  document.getElementById('joinIn').oninput = e => { if (e.target.value.length < 20) return; if (HQ.join(e.target.value) === 'staff') start(); else document.getElementById('joinNo').textContent = 'That is not link 1. Copy all of it and try again.'; }; }
+function start() {
+  const old = get('hq.feed'); if (!HQ.key(WHO[0]) && !HQ.key(WHO[1])) { document.getElementById('live').textContent = 'Not open on this phone yet'; return inside ? setup() : HQ.lock(main, 'owner', start); }
+  if (old && old.items && old.reports && old.bad) { D = old; draw(); err = ''; document.getElementById('live').textContent = 'Checking for new updates'; } else main.innerHTML = '<p class="card" role="status">Loading the log. This can take a few seconds.</p>';
+  load();
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.show) { show = b.dataset.show; put('hq.show', show); draw(); }
+  if (b.id === 'new' && waiting) { scrollTo(0, 0); use(...waiting); }
+  if (b.id === 'again') { main.innerHTML = '<p class="card">Loading</p>'; load(); }
+  if (b.id === 'older') { days = days === 3 ? 10 : days === 10 ? 31 : 62; b.disabled = true; b.textContent = 'Loading'; const y = scrollY; await load(); if (err) { b.disabled = false; b.textContent = 'Show earlier days'; HQ.toast(err); } else scrollTo(0, y); }
+  if (b.dataset.hq && inside) parent.postMessage({ hq: b.dataset.hq }, location.origin);
+  if (b.dataset.copy) { b.disabled = true; try { HQ.copy((await HQ.call(['staff'], 'links')).links[b.dataset.copy], 'Copied. Send it to the owners'); } catch (x) { HQ.toast(x.message); } b.disabled = false; }
+  if (b.dataset.pdf) {
+    const t = b.textContent, w = open('', '_blank'); b.disabled = true; b.textContent = 'Opening'; if (w) w.document.body.textContent = 'Opening the report...';
+    try { const r = await HQ.call(WHO, 'pdf', { date: b.dataset.pdf }), u = URL.createObjectURL(new Blob([Uint8Array.from(atob(r.data), c => c.charCodeAt(0))], { type: 'application/pdf' })); if (w) w.location = u; else location.href = u; }
+    catch (x) { if (w) w.close(); HQ.toast(x.message); }
+    b.disabled = false; b.textContent = t;
+  }
+});
+setInterval(() => { if (!document.hidden && D) load(true); }, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && D) load(true); });
+start();
+}
+</script>
+</body>
+</html>

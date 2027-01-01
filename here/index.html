@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Who is here, Terminal Kingston</title>
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../hq.css">
+<style>
+.p{display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-top:1px solid var(--line)}.p:first-child{border-top:0}
+.p div{flex:1}.p b{display:block;font-size:18px}.p span{font-size:15px;color:var(--mute)}.p .btn{width:auto;min-width:104px;min-height:48px;margin:0}.p.in b::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--ok);margin-right:8px}
+.add{display:grid;grid-template-columns:1fr;gap:0}
+</style>
+</head>
+<body>
+<header><div><h1>Who is here</h1></div></header>
+<main id="main"><p class="card" role="status">Loading</p></main>
+<script src="../hq.js"></script>
+<script>
+{
+const { esc } = HQ, main = document.getElementById('main'); let L = [], N = [];
+const row = (x, i) => `<div class="p ${i ? 'in' : ''}"><div><b>${esc(x.n)}</b><span>${x.t ? (i ? 'Arrived ' : 'Left ') + esc(x.t) : 'Not in yet'}</span></div><button class="btn ${i ? '' : 'pri'}" data-n="${esc(x.n)}" data-g="${esc(x.g)}" data-w="${i ? 'OUT' : 'IN'}">${i ? 'Left' : 'Arrived'}</button></div>`;
+function draw() {
+  const now = L.filter(x => x.w === 'IN'), rest = N.filter(n => !now.some(x => x.n === n.n)).map(n => L.find(x => x.n === n.n) || n), by = g => rest.filter(x => x.g === g).map(x => row(x, false)).join('');
+  main.innerHTML = `<h2 class="day" style="margin-top:6px">Here now<small>${now.length}</small></h2>${now.length ? `<div class="log">${now.map(x => row(x, true)).join('')}</div>` : '<p class="card">Nobody logged in yet today.</p>'}
+  ${by('Staff') ? `<h2 class="day">Staff</h2><div class="log">${by('Staff')}</div>` : ''}<h2 class="day">Vendors</h2><div class="log">${by('Vendor')}</div>
+  <h2 class="day">Someone new</h2><input class="in" id="new" maxlength="40" placeholder="Name" aria-label="Name" autocomplete="off"><div class="two"><button class="btn pri" data-add="Staff">Staff arrived</button><button class="btn pri" data-add="Vendor">Vendor arrived</button></div>`;
+}
+async function load() {
+  if (!HQ.key('staff')) { main.innerHTML = '<div class="card"><h2 style="font-size:28px;margin-bottom:8px">One step left</h2><p class="note">This needs the new Google script. It takes about 5 minutes on a laptop, once.</p><a class="btn pri" href="../script/" target="_blank" rel="noopener" style="margin:0">Show me the steps</a></div>'; return; }
+  try { const r = await HQ.call(['staff'], 'people'); L = r.list; N = r.names; if (!(document.activeElement && document.activeElement.value)) draw(); } catch (e) { if (!N.length) main.innerHTML = `<div class="card"><p class="bad">${esc(e.message === 'join' ? 'Your link was changed. Open link 1 from your email again' : e.message)}</p><button class="btn pri" id="again" style="margin:0">Try again</button></div>`; }
+}
+async function tap(b, n, g, w) { if (!n) return HQ.toast('Write the name first'); b.disabled = true; try { const r = await HQ.call(['staff'], 'inout', { n, g, w }); L = L.filter(x => x.n !== n).concat(r.now); if (!N.some(x => x.n === n)) N.push({ n, g }); draw(); HQ.toast(n + (w === 'IN' ? ' arrived ' : ' left ') + r.now.t); } catch (e) { b.disabled = false; HQ.toast(e.message); } }
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.n) tap(b, b.dataset.n, b.dataset.g, b.dataset.w); if (b.dataset.add) tap(b, document.getElementById('new').value.trim().replace(/\s+/g, ' '), b.dataset.add, 'IN'); if (b.id === 'again') load(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+load();
+}
+</script>
+</body>
+</html>
