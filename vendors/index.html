@@ -39,7 +39,7 @@ HQ.arrive('vendor');
 $('homeBox').innerHTML = HQ.HOME; $('home').onclick = HQ.home;
 const fail = e => { if (e.message === 'join') lock(); else HQ.toast(e.message); };
 const back = '<button class="back" data-go="">‹ Back</button>';
-function lock() { if (OFFICE) main.innerHTML = '<div class="card"><h2 style="font-size:28px;margin-bottom:8px">One step left</h2><p class="note">The vendors\' page needs the new Google script. It takes about 5 minutes on a laptop, once.</p><a class="btn pri" href="../script/" target="_blank" rel="noopener" style="margin:0">Show me the steps</a></div>'; else HQ.lock(main, 'vendor', start); }
+function lock() { if (OFFICE) HQ.office(main, start); else HQ.lock(main, 'vendor', start); }
 
 /* ---------- the vendors' side ---------- */
 const VIEW = {

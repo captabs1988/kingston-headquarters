@@ -89,6 +89,8 @@ h1,h2{font-family:'Barlow Condensed',sans-serif;font-weight:700;line-height:1.05
 .link small{grid-column:1/-1;font-size:15px;color:var(--mute)}
 #cIn{width:100%;min-height:56px;margin:0 0 10px;padding:0 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:16px}
 #cMsg{margin:0 0 10px;font-weight:700;color:var(--ink)}#cMsg:empty{display:none}
+/* opened from the Home Screen icon: iOS blurs the first few points under the clock */
+@media(display-mode:standalone){body{padding-top:calc(env(safe-area-inset-top) + 14px)}}
 @media(max-width:350px){.quick button,.strip button{font-size:17px}.doors button{font-size:32px;gap:16px;padding:0 18px}}
 @media(max-height:600px){#tGo{gap:8px;font-size:34px}#tGo svg{width:84px;height:84px}.quick button{height:50px}#tPaste{height:54px}.doors small{display:none}}
 @media(max-height:480px){.tab{height:46px;flex-direction:row;gap:8px}.tab svg{width:22px;height:22px}.tab b{position:static}}
@@ -103,7 +105,7 @@ h1,h2{font-family:'Barlow Condensed',sans-serif;font-weight:700;line-height:1.05
     <h2>Connect this phone</h2>
     <p>Do this once. Copy each link, come back here and tap Paste link.</p>
     <div class="link"><b>Record and To do</b><span id="cPa"></span><small>In your old Personal Assistant app: menu, then "Copy link for my other devices".</small></div>
-    <div class="link"><b>Owners and Vendors</b><span id="cHq"></span><small>Link 1 in your email. No email yet? <a href="script/" target="_blank" rel="noopener">Set it up once</a>, about 5 minutes.</small></div>
+    <div class="link"><b>Owners and Vendors</b><span id="cHq"></span><small>Link 1 in your email "Kingston Headquarters: your 3 links".</small></div>
     <div class="link"><b>Checklist</b><span id="cTk"></span><small>In your old Owner Dashboard: "Share link" at the top.</small></div>
     <div class="link"><b>Cleaning and Toilets</b><span class="ok">Ready</span></div>
     <p id="cMsg" role="status"></p>
@@ -346,6 +348,7 @@ setInterval(news_, 180000);
 window.addEventListener('message', e => {
   if (e.origin !== location.origin || !e.data) return;
   if (e.data.hq && byId(e.data.hq)) go(e.data.hq);
+  if (e.data.hqJoin) { ['log', 'vendors', 'here'].forEach(i => { const s = byId(i).src; if (!cur || s !== cur.src) drop(s); }); links(); hello(); news_(); }
   if (Number.isInteger(e.data.hqNew)) { news = e.data.hqNew; tick(); }
 });
 
@@ -356,7 +359,7 @@ function links() {
 }
 function connect(t) {
   t = (t || '').trim(); let m;
-  if (/#join=/.test(t)) {
+  if (/(#|%23)join(=|%3D)/i.test(t)) {
     const who = HQ.join(t); if (who === 'staff') { ['log', 'vendors', 'here'].forEach(i => drop(byId(i).src)); links(); hello(); news_(); return 'Owners and Vendors connected.'; }
     if (who) return 'That is the ' + who + "s' link. You need link 1.";
   } else if ((m = t.match(/#connect=([^\s&]+)/))) {

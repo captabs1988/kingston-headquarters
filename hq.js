@@ -7,7 +7,8 @@ const HQ = (() => {
   const key = who => { const k = get('hq.keys') || {}; return k.u && k[who] ? { u: k.u, c: k[who] } : null; };
   /* reads a private link (#join=...) and keeps its code on this phone. Returns owner, staff, vendor or '' */
   function join(text) {
-    const m = String(text || '').match(/#join=([\w%+/=-]+)/); if (!m) return '';
+    let t = String(text || ''); if (/%23join%3D/i.test(t)) try { t = decodeURIComponent(t); } catch (e) {}   // some mail apps wrap the link
+    const m = t.match(/#join=([\w%+/=-]+)/); if (!m) return '';
     try {
       const o = JSON.parse(atob(decodeURIComponent(m[1])));
       if (!google(o.u) || !/^[\w-]{8,60}$/.test(o.c) || !/^(staff|owner|vendor)$/.test(o.r)) return '';
@@ -29,6 +30,15 @@ const HQ = (() => {
   /* the page shown when this phone has no code for it, or the code was changed */
   const locked = who => `<div class="card"><h2 style="font-size:28px;margin-bottom:8px">${who === 'owner' ? 'Owners' : who === 'vendor' ? 'Vendors' : 'Staff'}: open your link first</h2><p class="note">Tap the private link the site manager sent you. You only do this once per phone. You can also paste it here.</p><input class="in" id="joinIn" placeholder="Paste your link" aria-label="Paste your link" autocomplete="off" autocapitalize="off" spellcheck="false"><p class="bad" id="joinNo" role="status"></p></div>`;
   function lock(box, who, go) { box.innerHTML = locked(who); document.getElementById('joinIn').oninput = e => { if (e.target.value.length < 20) return; if (join(e.target.value) === who) go(); else document.getElementById('joinNo').textContent = 'That is not the right link. Copy all of it and try again.'; }; }
+
+  /* inside Headquarters, when this phone (or this Home Screen icon) has no link yet */
+  function office(box, go) {
+    box.innerHTML = '<div class="card"><h2 style="font-size:28px;margin-bottom:8px">Paste link 1 here</h2><p class="note">In your email "Kingston Headquarters: your 3 links", press and hold link 1 and copy it. Then come back and tap the button. You only do this once.</p><button class="btn pri" id="joinGo">Paste link 1</button><input class="in" id="joinIn" placeholder="Or paste it here" aria-label="Or paste it here" autocomplete="off" autocapitalize="off" spellcheck="false"><p class="bad" id="joinNo" role="status"></p></div>';
+    const say = t => { document.getElementById('joinNo').textContent = t; };
+    const use = t => { const r = join(t); if (r === 'staff') { parent.postMessage({ hqJoin: 1 }, location.origin); go(); } else say(r ? 'That is link ' + (r === 'owner' ? 2 : 3) + '. You need link 1.' : 'That is not link 1. Copy it again and retry.'); };
+    document.getElementById('joinIn').oninput = e => { if (e.target.value.length > 19) use(e.target.value); };
+    document.getElementById('joinGo').onclick = async () => { let t; try { t = await navigator.clipboard.readText(); } catch (e) { return say('Press and hold in the box, then tap Paste.'); } use(t); };
+  }
 
   /* ---------- photos: come through the script one or two at a time, when you scroll to them ---------- */
   const seen = {}; let busy = 0; const wait = [];
@@ -65,5 +75,5 @@ const HQ = (() => {
   const HOME = '<button class="home" aria-label="Change door" id="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></button>';
   /* arriving with a private link: keep it, then take it out of the address bar */
   function arrive(door) { const r = join(location.hash); if (r) { history.replaceState(null, '', location.pathname + location.search); } if (!inside && r === door) put('hq.door', door); return r; }
-  return { get, put, esc, key, join, call, toast, copy, nice, lock, photos, log, inside, home, HOME, arrive };
+  return { get, put, esc, key, join, call, toast, copy, nice, lock, office, photos, log, inside, home, HOME, arrive };
 })();
