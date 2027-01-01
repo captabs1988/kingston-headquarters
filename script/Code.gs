@@ -238,21 +238,27 @@ function cleaning(from, add, hide) {
 
 /* ---------- photos and the daily PDF: read through this script, so the Drive folder can stay private ---------- */
 const PHOTO = /^\d{4}-\d\d-\d\d-\w{4,20}$/;
+/* The checklist has saved in two places: inside the Kingston folder, and (since 31 Dec 2026) in folders with its older names in My Drive. Both are read. */
+const PICS = ['3. Photos', 'Terminal Kingston Checklist Photos'], PDFS = ['1. Daily Reports (PDF)', 'Terminal Kingston Checklists PDF'];
+function spots(names, inside) {
+  const out = [], each = (it, fn) => { while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) fn(f); } }, look = top => each(top.getFoldersByName(inside), f => out.push(f));
+  each(DriveApp.getFolderById(props().getProperty('ROOT')).getFoldersByName(names[0]), look); each(DriveApp.getFoldersByName(names[1]), look); return out;
+}
 function img(id, owner) {
   let file = null, m;
   if (PHOTO.test(id)) {
     const dir = sub('5. Cleaning', 'Cleaning photos'), end = ' ' + id.slice(11) + '.jpg', it = dir.searchFiles("title contains '" + id.slice(0, 10) + "'");
     while (it.hasNext() && !file) { const f = it.next(); if (f.getName().slice(-end.length) === end) file = f; }
   } else if (owner && (m = id.match(/^k\|(\d{4}-\d\d-\d\d)\|([\w-]{1,40})$/))) {
-    const days = sub('3. Photos').getFoldersByName(m[1]);      // two uploads at the same moment can leave two folders with the same date
-    while (days.hasNext()) { const it = days.next().getFiles(); while (it.hasNext()) { const f = it.next(); if (f.getName().indexOf(m[1] + '_' + m[2] + '_') === 0 && (!file || f.getDateCreated() > file.getDateCreated())) file = f; } }
-  } else if (owner && (m = id.match(/^f\|(F\d{12})$/))) { const it = sub('3. Photos', 'Faults').getFilesByName(m[1] + '.jpg'); if (it.hasNext()) file = it.next(); }
+    spots(PICS, m[1]).forEach(d => { const it = d.getFiles(); while (it.hasNext()) { const f = it.next(); if (f.getName().indexOf(m[1] + '_' + m[2] + '_') === 0 && (!file || f.getDateCreated() > file.getDateCreated())) file = f; } });
+  } else if (owner && (m = id.match(/^f\|(F\d{12})$/))) spots(PICS, 'Faults').forEach(d => { const it = d.getFilesByName(m[1] + '.jpg'); if (it.hasNext()) file = it.next(); });
   return file ? { ok: true, data: Utilities.base64Encode(file.getBlob().getBytes()) } : { ok: false, error: 'not found' };
 }
 function pdf(d) {
   if (!/^\d{4}-\d\d-\d\d$/.test(d)) return { ok: false, error: 'bad date' };
-  const it = sub('1. Daily Reports (PDF)', Utilities.formatDate(noon(d), TZ, 'yyyy-MM MMMM')).getFiles();
-  while (it.hasNext()) { const f = it.next(); if (f.getName().indexOf('TK Checklist ' + d) === 0) return { ok: true, name: f.getName(), data: Utilities.base64Encode(f.getBlob().getBytes()) }; }
+  let pick = null;
+  spots(PDFS, Utilities.formatDate(noon(d), TZ, 'yyyy-MM MMMM')).forEach(x => { const it = x.getFiles(); while (it.hasNext()) { const f = it.next(); if (f.getName().indexOf('TK Checklist ' + d) === 0 && (!pick || f.getLastUpdated() > pick.getLastUpdated())) pick = f; } });
+  if (pick) return { ok: true, name: pick.getName(), data: Utilities.base64Encode(pick.getBlob().getBytes()) };
   return { ok: false, error: 'No PDF was filed for that day' };
 }
 
@@ -329,8 +335,7 @@ function nightly() {
   const go = (name, fn) => { try { fn(); } catch (err) { Logger.log(name + ': ' + err); } };
   go('Cleaning reports', cleaningSheet);
   go('Food safety folder', () => {
-    const it = DriveApp.getFolderById(props().getProperty('ROOT')).getFoldersByName('2. Monthly Food Safety Reports');
-    while (it.hasNext()) { const f = it.next(); if (!f.isTrashed() && !f.getFiles().hasNext() && !f.getFolders().hasNext()) f.setTrashed(true); }   // only when it is empty
+    [DriveApp.getFolderById(props().getProperty('ROOT')).getFoldersByName('2. Monthly Food Safety Reports'), DriveApp.getFoldersByName('Terminal Kingston Food Safety Reports')].forEach(it => { while (it.hasNext()) { const f = it.next(); if (!f.isTrashed() && !f.getFiles().hasNext() && !f.getFolders().hasNext()) f.setTrashed(true); } });   // only when it is empty
   });
 }
 function cleaningSheet() {
