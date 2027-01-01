@@ -262,6 +262,14 @@ function pdf(d) {
   return { ok: false, error: 'No PDF was filed for that day' };
 }
 
+/* Run this by hand to see whether the newest photos and daily PDFs can be opened. It changes nothing. */
+function check() {
+  const f = feed(3), ids = []; f.items.forEach(x => (x.p || []).forEach(p => { if (ids.indexOf(p) < 0) ids.push(p); }));
+  const some = ids.slice(0, 15), bad = some.filter(p => !img(p, true).ok);
+  Logger.log('Photos opened: ' + (some.length - bad.length) + ' of ' + some.length + (bad.length ? '. Missing: ' + bad.join(', ') : ''));
+  f.reports.forEach(r => { const p = pdf(r.d); Logger.log('PDF ' + r.d + ': ' + (p.ok ? p.name : p.error)); });
+}
+
 /* ===================== VENDORS ===================== */
 const HEAD = { Messages: ['ID', 'Date', 'Time', 'Type', 'About', 'Message', 'Name', 'Status', 'Sent to owners on', 'at'], People: ['Date', 'Time', 'Name', 'Who', 'What', 'Logged by'] };
 function say(b, r) {
