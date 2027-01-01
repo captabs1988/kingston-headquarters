@@ -244,9 +244,8 @@ function img(id, owner) {
     const dir = sub('5. Cleaning', 'Cleaning photos'), end = ' ' + id.slice(11) + '.jpg', it = dir.searchFiles("title contains '" + id.slice(0, 10) + "'");
     while (it.hasNext() && !file) { const f = it.next(); if (f.getName().slice(-end.length) === end) file = f; }
   } else if (owner && (m = id.match(/^k\|(\d{4}-\d\d-\d\d)\|([\w-]{1,40})$/))) {
-    const it = sub('3. Photos', m[1]).getFiles(); let best = null;
-    while (it.hasNext()) { const f = it.next(); if (f.getName().indexOf(m[1] + '_' + m[2] + '_') === 0 && (!best || f.getDateCreated() > best.getDateCreated())) best = f; }
-    file = best;
+    const days = sub('3. Photos').getFoldersByName(m[1]);      // two uploads at the same moment can leave two folders with the same date
+    while (days.hasNext()) { const it = days.next().getFiles(); while (it.hasNext()) { const f = it.next(); if (f.getName().indexOf(m[1] + '_' + m[2] + '_') === 0 && (!file || f.getDateCreated() > file.getDateCreated())) file = f; } }
   } else if (owner && (m = id.match(/^f\|(F\d{12})$/))) { const it = sub('3. Photos', 'Faults').getFilesByName(m[1] + '.jpg'); if (it.hasNext()) file = it.next(); }
   return file ? { ok: true, data: Utilities.base64Encode(file.getBlob().getBytes()) } : { ok: false, error: 'not found' };
 }
