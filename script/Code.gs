@@ -1,9 +1,9 @@
 /**
  * Terminal Kingston HEADQUARTERS: one Google script for the three doors (Owners, Staff, Vendors).
  *
- * It only READS your checklist, toilet reports, cleaning table and owner briefings. It never changes them.
+ * It only READS your checklist, toilet reports, old cleaning table and owner briefings. It never changes them.
  * It writes two files of its own:
- *   "Kingston Headquarters"  vendor messages, who arrived and left, photos of your updates
+ *   "Kingston Headquarters"  vendor messages, photos of your updates, and the cleaning log
  *   "Cleaning reports"       one line per day, and one line per clean (made again every night)
  *
  * SET UP (about 5 minutes, easiest on a laptop)
@@ -48,7 +48,7 @@ function setup() {
   const names = { CHECK: 'Checklist', CLEAN: 'Cleaning table', BRIEF: 'Owner briefings' }, missing = [];
   Object.keys(names).forEach(k => { if (found[k]) { p.setProperty(k, found[k].getId()); Logger.log(names[k] + ': ' + found[k].getName()); } else missing.push(names[k]); });
 
-  mine('Messages'); mine('People');
+  mine('Messages'); mine('Cleaning');
   ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'nightly') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('nightly').timeBased().atHour(5).everyDays(1).inTimezone(TZ).create();
   nightly();
@@ -64,7 +64,7 @@ function doGet(e) {
   if (p.getProperty('STAFF')) {
     const c = CacheService.getScriptCache(), n = Number(c.get('mailed') || 0);
     if (n < 3 && (again || !p.getProperty('MAILED'))) {       // it can only ever write to your own address
-      c.put('mailed', String(n + 1), 3600); mailLinks(); p.setProperty('MAILED', '1'); text = 'Your 3 links are in your email. Open it on your iPhone and tap the first one.';
+      c.put('mailed', String(n + 1), 21600); mailLinks(); p.setProperty('MAILED', '1'); text = 'Your 3 links are in your email. Open it on your iPhone and tap the first one.';
     } else text = 'Running. Your 3 links were already emailed to you.';
   }
   return HtmlService.createHtmlOutput('<body style="font:20px/1.5 system-ui;padding:32px;max-width:480px;margin:auto"><h1 style="font-size:28px;margin:0 0 12px">Kingston Headquarters</h1><p>' + text + '</p><p style="font-size:16px"><a target="_top" href="' + ScriptApp.getService().getUrl() + '?again=1">Send them again</a></p></body>')
@@ -85,9 +85,18 @@ function mailLinks() {
 
 function doPost(e) {
   let b; try { b = JSON.parse(e.postData.contents); } catch (err) { return json({ ok: false, error: 'bad request' }); }
+  if (b.a === 'enter') return json(enter(b));
   const r = role(b.c); if (!r) { Utilities.sleep(600); return json({ ok: false, error: 'code' }); }
-  const staff = r === 'staff', owner = staff || r === 'owner';
+  const staff = r === 'staff', owner = staff || r === 'owner', cleaner = r === 'cleaner';
   try {
+    if (b.a === 'clean') return json(cleanList(b, r));
+    if (owner || cleaner) switch (b.a) {
+      case 'cpic': return json(cleanPic(b));
+      case 'csave': return json(cleanSave(b, r));
+      case 'cedit': return json(cleanEdit(b, r));
+    }
+    if (owner && b.a === 'cname') return json(dropName(b));
+    if (cleaner || r === 'looker') return json(b.a === 'img' && /^n\|/.test(b.id || '') ? img(b.id, false, false, cleaner) : { ok: false, error: 'not allowed' });   // a passcode opens the cleaning pages only
     switch (b.a) {
       case 'hello': return json({ ok: true, role: r, venue: VENUE, stalls: STALLS, voice: staff && !!props().getProperty('OPENAI_KEY') });
       case 'feed': return json(owner ? feed(b.days) : cleaningOnly(b.days));
@@ -105,8 +114,7 @@ function doPost(e) {
     if (staff) switch (b.a) {
       case 'inbox': return json({ ok: true, list: messages().filter(m => m.status !== 'DONE' || m.date >= day(-14)).slice(0, 60) });
       case 'mark': return json(mark(String(b.id || ''), String(b.to || '')));
-      case 'inout': return json(inout(b));
-      case 'people': return json({ ok: true, list: here(), names: names() });
+      case 'setpass': return json(setPass(b));
       case 'setmusic': return json(setMusic(b.list));
       case 'links': return json({ ok: true, links: links() });
       case 'voice': return json(voice(b));
@@ -121,8 +129,8 @@ function doPost(e) {
   } catch (err) { return json({ ok: false, error: String(err && err.message || err) }); }
 }
 function role(c) {
-  const p = props(); c = String(c || '').trim(); if (c.length < 8) return '';
-  return c === p.getProperty('STAFF') ? 'staff' : c === p.getProperty('OWNER') ? 'owner' : c === p.getProperty('VENDOR') ? 'vendor' : '';
+  const p = props().getProperties(); c = String(c || '').trim(); if (c.length < 8) return '';
+  return c === p.KEY_cleaner ? 'cleaner' : c === p.KEY_vendor ? 'looker' : c === p.STAFF ? 'staff' : c === p.OWNER ? 'owner' : c === p.VENDOR ? 'vendor' : '';
 }
 
 /* ===================== THE OWNERS' LOG =====================
@@ -139,7 +147,6 @@ function feed(days) {
     part('Toilet reports', () => toilets(from, add));
     part('Faults', () => faults(from, add));
     part('Cleaning', () => cleaning(from, add, false));
-    part('Arrivals', () => table('People').forEach(r => { if (r[0] >= from) add({ d: r[0], t: r[1], k: 'people', g: r[3], x: r[2] + (r[4] === 'IN' ? ' arrived' : ' left') }); }));
     part('Vendors', () => messages().forEach(m => { if (m.sentDate && m.sentDate >= from) add({ d: m.sentDate, t: m.sentTime, k: 'vendor', g: m.kind + (m.tag ? ', ' + m.tag : ''), x: m.text, w: m.name || 'No name given', p: refs(m, 'p'), v: refs(m, 'v') }); }));
     out.sort((a, b) => a.d + a.t < b.d + b.t ? 1 : -1);
     return { ok: true, from: from, today: day(0), at: Date.now(), items: out, reports: reports, bad: bad };
@@ -175,7 +182,7 @@ function sortLog(event, detail, forDay) {
   if ((m = x.match(/^(.*?) \| was: (.*?) \| now: (.*?) \| Reason: (.*)$/))) x = m[1] + ', ' + (m[2] || 'empty') + ' changed to ' + (m[3] || 'empty') + '. Reason: ' + m[4];
   x = x.replace(/ \| /g, '. ');
   if (/^(Flash|Device flashes|Today's flashes|PDF saved|Saved$|Frozen|Manager area|Toilet report$|Toilet cleaned$|Fault reported$)/.test(e)) return null;
-  if (/^Logged in$/.test(e)) return { k: 'people', g: 'Checklist', x: 'Opened the checklist' };
+  if (/^Logged in$/.test(e)) return { k: 'check', g: 'Checklist', x: 'Opened the checklist' };
   if (e === 'Ticked') return { k: 'check', g: 'Checklist', x: x };
   if (e === 'Unfrozen') return { k: 'edit', g: 'Edit', x: 'Unlocked: ' + x.replace(/^[^A-Za-z0-9]*Unfroze: /, '') };
   if (e === 'Unticked') return { k: 'edit', g: 'Edit', x: 'Took a tick off: ' + x };
@@ -246,6 +253,11 @@ function cleaning(from, add, hide) {
     const j = o.job[a[2]], loo = j && TOILET[j.sec];
     runs(c).forEach(x => add({ d: real(a[1], x.at), t: x.at, k: loo ? 'clean toilet' : 'clean', g: 'Cleaned', x: spot(j), w: hide ? '' : x.by, p: x.p }));
   });
+  cleans().forEach(x => {
+    const loo = x.w === 'toilet'; if (x.off && hide) return;
+    if (!x.off) add({ d: real(x.d, x.t), t: x.t, k: loo ? 'clean toilet' : 'clean', g: loo ? x.f.length ? 'Toilet cleaned' : 'Toilet check' : x.w === 'mop' ? 'Nightly mop' : 'Deep clean', x: says(x) + (x.by === HAND ? '. Time typed by hand' : ''), w: x.n, p: secret(x) && hide ? [] : x.f.map((f, i) => 'n|' + x.i + '|' + i), s: loo && x.k.some(v => !v) ? 'bad' : '' });
+    if (!hide) x.ch.split('\n').forEach(l => { const m = l.match(/^(\S{10}) (\S{5}) \| (.*?) \| (.*)$/); if (m) add({ d: m[1], t: m[2], k: 'edit', g: 'Edit', x: 'Cleaning, ' + says(x) + ': ' + m[4], w: m[3] }); });
+  });
   if (!hide) Object.keys(o.map).forEach(k => {
     const i = o.map[k]; if (!i || k.slice(0, 2) !== 'i|' || k === 'i|names' || !i.d || i.d < from) return;
     add({ d: i.d, t: i.at || '', k: 'fault', g: 'Cleaning problem', x: i.w + ': ' + i.t, w: i.by || '', s: i.fixed ? 'fixed' : 'open' });
@@ -260,9 +272,10 @@ function spots(names, inside) {
   const out = [], each = (it, fn) => { while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) fn(f); } }, look = top => each(top.getFoldersByName(inside), f => out.push(f));
   each(DriveApp.getFolderById(props().getProperty('ROOT')).getFoldersByName(names[0]), look); each(DriveApp.getFoldersByName(names[1]), look); return out;
 }
-function img(id, owner, staff) {
-  let file = null, m; const v = owner ? media(id, staff) : null;
-  if (v && v.k === 'p') file = DriveApp.getFileById(v.id);
+function img(id, owner, staff, cleaner) {
+  let file = null, m; const v = owner ? media(id, staff) : null, n = cleanPhoto(id, owner || cleaner);
+  if (n) file = DriveApp.getFileById(n);
+  else if (v && v.k === 'p') file = DriveApp.getFileById(v.id);
   else if (PHOTO.test(id)) {
     const dir = sub('5. Cleaning', 'Cleaning photos'), end = ' ' + id.slice(11) + '.jpg', it = dir.searchFiles("title contains '" + id.slice(0, 10) + "'");
     while (it.hasNext() && !file) { const f = it.next(); if (f.getName().slice(-end.length) === end) file = f; }
@@ -288,7 +301,7 @@ function check() {
 }
 
 /* ===================== VENDORS ===================== */
-const HEAD = { Messages: ['ID', 'Date', 'Time', 'Type', 'About', 'Message', 'Name', 'Status', 'Sent to owners on', 'at', 'Photos and videos'], People: ['Date', 'Time', 'Name', 'Who', 'What', 'Logged by'], 'Update photos': ['Update', 'Date', 'Time', 'Photos and videos'] };
+const HEAD = { Messages: ['ID', 'Date', 'Time', 'Type', 'About', 'Message', 'Name', 'Status', 'Sent to owners on', 'at', 'Photos and videos'], Cleaning: ['ID', 'Day', 'Time', 'What', 'Where', 'Check', 'Name', 'Flush working', 'Toilet roll', 'Basic cleaning', 'Photos', 'Time was', 'Saved at', 'Changes', 'Status'], 'Update photos': ['Update', 'Date', 'Time', 'Photos and videos'] };
 function say(b, r) {
   const text = clean(b.text, 1500), kind = KINDS.indexOf(b.kind) >= 0 ? b.kind : KINDS[2], tag = clean(b.tag, 30), name = clean(b.name, 60);
   if (!text) return { ok: false, error: 'Write your message first' };
@@ -432,7 +445,7 @@ function reports() {                                         // the report folde
   const look = (d, deep) => { [MimeType.GOOGLE_SHEETS, MimeType.MICROSOFT_EXCEL, MimeType.MICROSOFT_EXCEL_LEGACY].forEach(m => each(d.getFilesByType(m), f => { if (f.getId() !== props().getProperty('HQ')) sheets.push({ n: f.getName().replace(/\.xlsx?$/i, ''), t: 'Excel', u: f.getUrl(), at: f.getLastUpdated().getTime() }); })); if (deep) each(d.getFolders(), f => { if (!skip(f)) look(f, deep - 1); }); };
   const top = DriveApp.getFolderById(props().getProperty('ROOT')); look(top, 2);
   each(top.getFolders(), f => { if (!skip(f) && !/Checklist Versions|Food Safety/.test(f.getName())) dirs.push({ k: f.getName(), n: f.getName().replace(/^\d+\.\s*/, ''), t: 'Folder', u: f.getUrl() }); });
-  const out = dirs.sort((a, b) => a.k < b.k ? -1 : 1).map(d => ({ n: d.n, t: d.t, u: d.u })).concat(sheets.sort((a, b) => b.at - a.at)).slice(0, 80);
+  const out = dirs.sort((a, b) => parseInt(a.k, 10) - parseInt(b.k, 10) || (a.k < b.k ? -1 : 1)).map(d => ({ n: d.n, t: d.t, u: d.u })).concat(sheets.sort((a, b) => b.at - a.at)).slice(0, 80);
   const z = JSON.stringify(out); if (z.length < 95000) c.put('reports', z, 600); return out;
 }
 function vipFile(id) {                                       // only a file that is really in the VIP folder
@@ -472,7 +485,8 @@ function binDoc(b) { const f = vipFile(String(b.id || '')); if (!f) return { ok:
 function documents() {
   CLOSED.forEach(n => Logger.log(n + ': ' + (close(shelf(n)) ? 'closed' : 'STILL OPEN')));
   const hq = DriveApp.getFileById(mine('Messages').getParent().getId()), to = shelf(MEDIA), p = hq.getParents(); if (!p.hasNext() || p.next().getId() !== to.getId()) { hq.moveTo(to); Logger.log('Kingston Headquarters Sheet is now in ' + MEDIA); }
-  Logger.log('Daily PDFs copied: ' + gather()); CacheService.getScriptCache().remove('reports'); fresh();
+  Logger.log('Daily PDFs copied: ' + gather());
+  Logger.log('Raw data: ' + rawData() + '. Closing photos copied: ' + closing(7) + '. QR posters saved: ' + posters()); CacheService.getScriptCache().remove('reports'); fresh();
   const d = docs(); Logger.log('VIP documents: ' + d.vip.length + '. Links: ' + d.links.map(l => l.n + ' (' + l.t + ')').join(', '));
 }
 function gather() {                                          // since 31 Dec 2026 the checklist files its PDFs in a folder with an older name. Nothing is moved or deleted there
@@ -483,6 +497,51 @@ function gather() {                                          // since 31 Dec 202
     while (it.hasNext()) { const f = it.next(), name = f.getName(), t = f.getLastUpdated(); if (f.isTrashed() || !/\.pdf$/i.test(name)) continue;
       const save = !(name in at) ? name : t.getTime() > at[name] ? name.replace(/\.pdf$/i, ' filed again ' + Utilities.formatDate(t, TZ, 'dd-MM-yyyy HHmm') + '.pdf') : ''; if (save && !(save in at)) { f.makeCopy(save, dst); at[save] = Date.now(); n++; } } } }
   return n;
+}
+
+/* ---------- folders inside the Kingston folder: Raw data, Photos > Opening and closing, QR code ---------- */
+const RAW = '9. Raw data', CODES = '10. QR code', LINK = 'application/vnd.google-apps.shortcut';
+function dir(parent, name) { const it = parent.getFoldersByName(name); while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) return f; } return parent.createFolder(name); }
+function top() { return DriveApp.getFolderById(props().getProperty('ROOT')); }
+function point(folder, want) {                               // one shortcut for each Sheet. The Sheets stay where they are, so nothing that uses them stops working
+  const it = folder.getFiles(), have = {}; while (it.hasNext()) { const f = it.next(); if (!f.isTrashed() && f.getMimeType() === LINK) have[f.getTargetId()] = f; }
+  want.forEach(f => { const s = have[f.getId()]; if (!s) folder.createShortcut(f.getId()).setName(f.getName()); else if (s.getName() !== f.getName()) s.setName(f.getName()); delete have[f.getId()]; });
+  Object.keys(have).forEach(k => have[k].setTrashed(true)); return want.length;       // the Sheet is gone: its shortcut goes too
+}
+function rawData() {
+  const l = [], look = (d, deep) => { [MimeType.GOOGLE_SHEETS, MimeType.MICROSOFT_EXCEL, MimeType.MICROSOFT_EXCEL_LEGACY].forEach(m => { const it = d.getFilesByType(m); while (it.hasNext()) { const f = it.next(); if (!f.isTrashed() && f.getId() !== props().getProperty('HQ')) l.push(f); } });
+    if (deep) { const it = d.getFolders(); while (it.hasNext()) { const f = it.next(); if (!f.isTrashed() && CLOSED.concat(RAW).indexOf(f.getName()) < 0) look(f, deep - 1); } } };
+  look(top(), 2); const n = point(dir(top(), RAW), l);
+  point(dir(dir(top(), PICS[0]), 'Opening and closing'), [DriveApp.getFileById(props().getProperty('CHECK'))]); return n + ' Sheets';
+}
+function steps() {                                           // the closing steps of the checklist: id and words
+  const out = {}; let t = null;
+  try { const it = sub('4. Checklist Versions').getFilesByName('current.json'); let f = null; while (it.hasNext()) { const x = it.next(); if (!x.isTrashed() && (!f || x.getLastUpdated() > f.getLastUpdated())) f = x; } if (f) t = JSON.parse(f.getBlob().getDataAsString()); } catch (err) { Logger.log('Checklist steps: ' + err); }
+  ((t && t.closing) || []).forEach(x => { if (x.t !== 'h') out[x.id] = String(x.text || '').replace(/\*\*|!!/g, '').replace(/📷.*$/, '').replace(/\(.*?\)/g, '').replace(/[^\w ,&-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 50); }); return out;
+}
+/* Copies the closing photos, by date, from both places where the checklist has saved them. days: how far back. Stops after 4 minutes and carries on the next time. */
+function closing(days) {
+  const from = day(-(days || 7)), box = dir(dir(dir(top(), PICS[0]), 'Opening and closing'), 'Closing photos'), name = steps(), t0 = Date.now(), m = {}; let n = 0;
+  const each = (it, fn) => { while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) fn(f); } };
+  const add = f => each(f.getFolders(), d => { if (/^\d{4}-\d\d-\d\d$/.test(d.getName()) && d.getName() >= from) (m[d.getName()] = m[d.getName()] || []).push(d); });
+  each(top().getFoldersByName(PICS[0]), add); each(DriveApp.getFoldersByName(PICS[1]), add);
+  for (const d of Object.keys(m).sort().reverse()) {
+    let to = null, has = {};
+    m[d].forEach(src => each(src.getFiles(), f => {
+      const x = f.getName().match(/^\d{4}-\d\d-\d\d_([\w-]+)_(.*)_(\d\d)(\d\d)\.jpg$/); if (!x || !(name[x[1]] || /^c\d+$/.test(x[1])) || Date.now() - t0 > 240000) return;
+      if (!to) { to = dir(box, d); each(to.getFiles(), g => { has[g.getName()] = 1; }); }
+      const as = x[3] + '.' + x[4] + ' ' + (name[x[1]] || 'Closing step ' + x[1]) + ', ' + x[2] + '.jpg'; if (!has[as]) { f.makeCopy(as, to); has[as] = 1; n++; }
+    }));
+  }
+  return n + (Date.now() - t0 > 240000 ? ' (not finished, run it again)' : '');
+}
+function closingAll() { Logger.log('Closing photos copied: ' + closing(400)); }          // run by hand, once: every closing photo so far
+function posters() {                                         // the printed QR posters, saved once. A new set gets a new number
+  const SET = '1'; if (props().getProperty('QRSET') === SET) return 'already there';
+  const box = dir(top(), CODES), to = dir(box, 'Cleaning QR codes'); dir(box, 'QR codes for tables');
+  const l = JSON.parse(UrlFetchApp.fetch(APP + 'qr/list.json').getContentText()); let n = 0;
+  l.forEach(f => { const r = UrlFetchApp.fetch(APP + 'qr/' + encodeURIComponent(f), { muteHttpExceptions: true }); if (r.getResponseCode() !== 200) return Logger.log('No poster ' + f); if (!to.getFilesByName(f).hasNext()) to.createFile(Utilities.newBlob(r.getContent(), 'application/pdf', f)); n++; });
+  if (n === l.length) props().setProperty('QRSET', SET); return n + ' of ' + l.length;
 }
 
 // Self-check for Documents. Choose checkDocs in the editor and press Run. It adds 2 small test files to the VIP folder, opens, renames and bins them.
@@ -512,22 +571,110 @@ function checkUpload() {
   detach({ id: t }); Logger.log('Test file binned: ' + DriveApp.getFileById(id).isTrashed());
 }
 
-/* ===================== ARRIVED / LEFT: site staff only ===================== */
-function inout(b) {
-  const n = clean(b.n, 60), what = b.w === 'OUT' ? 'OUT' : 'IN', now = new Date();
-  if (!n) return { ok: false, error: 'Choose or type a name' };
-  const is = here().filter(x => x.n === n)[0]; if (is && is.w === what) return { ok: true, now: is };       // tapped twice
-  if (!allow('inout', 200)) return { ok: false, error: 'Too many taps right now. Try again later' };
-  write('People', [day(0, now), hm(now), n, 'Staff', what, 'Staff page']);
-  return { ok: true, now: { n: n, g: 'Staff', w: what, t: hm(now) } };
+/* ===================== CLEANING =====================
+   One line for each toilet check, nightly mop or deep cleaned section. A cleaning day runs from 04:00 to 04:00. Nothing is ever taken out: a deleted line stays in the Sheet, marked. */
+const LOO = { lad: 'Ladies', gen: 'Gents', acc: 'Disabled toilet' }, FLOORS = { ground: 'Ground floor', basement: 'Basement' };
+const ZONES = { G1: 'Window row', G2: 'Middle row', G3: 'Bar side row', G4: 'Between the two doors', G5: 'Disabled toilet', B1: 'Left', B2: 'Middle', B3: 'Mural wall', B4: 'Cold storage and CCTV room', B5: 'Ladies, Gents and corridor', S1: 'Spiral stairs', S2: 'Back stairs' };
+const CHECKS = ['11:00', '13:00', '15:00', '17:00', '19:00', 'end'], DEEP = ['15:00', '19:00', 'end'], HAND = 'typed by hand', INSIDE = 'CCTV room photos (private)';
+const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k), slot = s => s === 'end' ? 'End of day' : s === 'extra' ? 'Extra clean' : s;
+const secret = x => x.w === 'deep' && x.p === 'B4';          // photos of the CCTV room: never for the vendors
+const place = x => x.w === 'toilet' ? LOO[x.p] : x.w === 'mop' ? FLOORS[x.p] : x.p + ' ' + ZONES[x.p];
+function says(x) { return place(x) + (x.w !== 'toilet' ? '' : ', ' + slot(x.s) + ': ' + [['flush working', 'FLUSH NOT TICKED'], ['toilet roll there', 'TOILET ROLL NOT TICKED'], ['basic cleaning done', 'BASIC CLEANING NOT TICKED']].map((t, i) => x.k[i] ? t[0] : t[1]).join(', ')); }
+function cday() { return day(0, new Date(Date.now() - 4 * 36e5)); }
+function cleans() {
+  return table('Cleaning').map(r => ({ i: r[0], d: r[1], t: r[2], w: r[3], p: r[4], s: r[5], n: r[6], k: [r[7], r[8], r[9]].map(x => x === 'Yes'), by: r[11], ch: r[13] || '', off: r[14] === 'DELETED',
+    f: String(r[10]).split('\n').map(x => x.match(/^(.*) https:\/\/drive\.google\.com\/file\/d\/([\w-]+)\/view$/)).filter(Boolean).map(m => ({ l: m[1], id: m[2] })) }));
 }
-function here() {                                           // today's last tap for each name. A day ends at 04:00
-  const now = new Date(), d = day(0, now), early = hm(now) < '04:00', y = plus(d, -1), m = {};
-  staffRows().forEach(r => { if (early ? (r[0] === d || (r[0] === y && r[1] >= '04:00')) : (r[0] === d && r[1] >= '04:00')) m[r[2]] = { n: r[2], g: r[3], w: r[4], t: r[1] }; });
-  return Object.keys(m).map(k => m[k]);
+function cleanList(b, r) {
+  const edit = r === 'staff' || r === 'owner', see = edit || r === 'cleaner', today = cday(), iso = x => /^\d{4}-\d\d-\d\d$/.test(x || ''), from = iso(b.from) ? b.from : plus(today, -9), to = iso(b.to) ? b.to : today;
+  const a = cached('clean2' + [see ? 1 : 0, edit ? 1 : 0, from, to].join(), () => {
+    const last = {}, out = []; let start = '';
+    cleans().forEach(x => { if (x.off) return; if (!start || x.d < start) start = x.d; const hid = secret(x) && !see;
+      if (x.w === 'deep' && (!last[x.p] || last[x.p].d + late(last[x.p].t) < x.d + late(x.t))) last[x.p] = { d: x.d, t: x.t, n: x.n };
+      if (x.d >= from && x.d <= to) { const o = { i: x.i, d: x.d, t: x.t, w: x.w, p: x.p, s: x.s, n: x.n, k: x.k.map(Number), f: hid ? [] : x.f.map(f => f.l) }; if (hid && x.f.length) o.hid = 1; if (x.by === HAND) o.h = 1; if (edit && x.ch) o.ch = x.ch; out.push(o); } });
+    return { list: out.sort((a, b) => a.d + late(a.t) < b.d + late(b.t) ? 1 : -1).slice(0, 1500), last: last, start: start };
+  }), out = { ok: true, r: r, today: today, from: from, to: to, list: a.list, last: a.last, start: a.start };
+  if (see) out.names = cleaners(); if (r === 'staff') out.set = { cleaner: !!props().getProperty('PASS_cleaner'), vendor: !!props().getProperty('PASS_vendor') }; return out;
 }
-function names() { const m = {}; staffRows().forEach(r => { m[r[2]] = 1; }); return Object.keys(m).sort().map(n => ({ n: n, g: 'Staff' })); }
-function staffRows() { return table('People').slice(-600).filter(r => r[3] !== 'Vendor'); }
+const late = t => t < '04:00' ? '3' + t : t;                 // 01:30 is late in the day, not early
+function cleanPic(b) {                                       // one photo. It waits in a closed folder until its line is saved
+  const data = String(b.data || ''); if (data.length > 6e6) return { ok: false, error: 'That photo is too big' }; if (!allow('cpic', 400)) return { ok: false, error: 'Too many photos right now. Try again in an hour' };
+  const d = Utilities.base64Decode(data); if ((d[0] & 255) !== 255 || (d[1] & 255) !== 216) return { ok: false, error: 'Only photos can be added' };
+  const t = code(24), f = shelf(MEDIA).createFile(Utilities.newBlob(d, 'image/jpeg', 'Not sent ' + t)); hold(t, { id: f.getId(), mime: 'image/jpeg', size: d.length, got: d.length }); return { ok: true, t: t };
+}
+function keepPics(list, x, from) {                           // the photos get their name and folder. null when one is missing
+  const out = []; for (const p of (Array.isArray(list) ? list : []).slice(0, 8)) { const h = held(hex(p.t)); if (!h || !h.id) return null; out.push({ l: clean(p.l, 30).replace(/\n/g, ' ') || 'Photo', id: h.id }); }
+  if (!out.length) return out; const five = sub('5. Cleaning'), to = secret(x) ? dir(five, INSIDE) : dir(five, 'Cleaning photos'); if (secret(x)) close(to);
+  out.forEach((p, i) => { const f = DriveApp.getFileById(p.id); f.setName([x.d, place(x), x.w === 'toilet' ? slot(x.s).replace(':', '.') : x.w === 'mop' ? 'mop' : 'deep clean', p.l, x.n, x.i.slice(-5) + (from + i)].join(' ') + '.jpg'); f.moveTo(to); }); return out;
+}
+const photoText = l => l.map(p => p.l + ' https://drive.google.com/file/d/' + p.id + '/view').join('\n');
+function cleanSave(b, r) {
+  const x = { i: String(b.id || '').replace(/[^a-z0-9]/g, '').slice(0, 24), d: String(b.d || ''), t: String(b.t || ''), w: String(b.w || ''), p: String(b.p || ''), s: String(b.s || ''), n: first(b.n), by: b.by === 'hand' ? HAND : b.by === 'photo' ? 'from the photo' : 'automatic' }, k = (Array.isArray(b.k) ? b.k : []).slice(0, 3);
+  const today = cday(), ok = x.w === 'toilet' ? has(LOO, x.p) && CHECKS.concat('extra').indexOf(x.s) >= 0 : x.w === 'deep' ? has(ZONES, x.p) : x.w === 'mop' && has(FLOORS, x.p); if (x.w !== 'toilet') x.s = '';
+  if (x.i.length < 10 || !ok || !/^\d{4}-\d\d-\d\d$/.test(x.d) || !HM.test(x.t)) return { ok: false, error: 'Something is missing. Check it and try again' };
+  if (x.d > today || x.d < plus(today, r === 'cleaner' ? -3 : -62)) return { ok: false, error: 'That day cannot be filled in' };
+  if (!x.n) return { ok: false, error: 'Choose your name' };
+  if (cleans().some(o => o.i === x.i)) return { ok: true };                  // it was already saved: the answer got lost on the way
+  if (x.w !== 'toilet' && !(b.f || []).length) return { ok: false, error: 'Add a photo' };
+  if (!allow('csave', 300)) return { ok: false, error: 'Too many right now. Try again in an hour' };
+  const f = keepPics(b.f, x, 1); if (!f) return { ok: false, error: 'photo missing' }; const yn = i => x.w !== 'toilet' ? '' : k[i] ? 'Yes' : 'No', now = new Date();
+  write('Cleaning', [x.i, x.d, x.t, x.w, x.p, x.s, x.n, yn(0), yn(1), yn(2), photoText(f), x.by, day(0, now) + ' ' + hm(now), '', '']); addName(x.n); return { ok: true };
+}
+const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
+/* Owners and the site manager can change any line, cleaners only today's. Every change is written down with who and when. */
+function cleanEdit(b, r) {
+  const x = cleans().filter(o => o.i === b.id && !o.off)[0]; if (!x) return { ok: false, error: 'This line is not here any more' };
+  if (r === 'cleaner' && x.d !== cday()) return { ok: false, error: 'Only the site manager can change an earlier day' };
+  const who = r === 'staff' ? 'Site manager' : r === 'owner' ? 'Owner' : first(b.me) || 'Cleaner', log = [], v = {}, TICK = ['flush working', 'toilet roll', 'basic cleaning'];
+  if (b.off) { v[15] = 'DELETED'; log.push('deleted'); } else {
+    if (b.t && b.t !== x.t) { if (!HM.test(b.t)) return { ok: false, error: 'Check the time' }; v[3] = b.t; v[12] = HAND; log.push('time ' + x.t + ' changed to ' + b.t); }
+    const n = first(b.n); if (n && n !== x.n) { v[7] = n; log.push('name ' + x.n + ' changed to ' + n); addName(n); }
+    if (x.w === 'toilet' && Array.isArray(b.k)) TICK.forEach((t, i) => { if (!!b.k[i] !== x.k[i]) { v[8 + i] = b.k[i] ? 'Yes' : 'No'; log.push(t + (b.k[i] ? ' ticked' : ' tick taken off')); } });
+    const out = (Array.isArray(b.rm) ? b.rm : []).map(Number), more = keepPics(b.f, x, x.f.length + 1); if (!more) return { ok: false, error: 'photo missing' };
+    const left = x.f.filter((f, i) => out.indexOf(i) < 0); if (left.length < x.f.length) log.push((x.f.length - left.length) + ' photo taken off'); if (more.length) log.push(more.length + ' photo added');
+    if (x.w !== 'toilet' && !left.length && !more.length) return { ok: false, error: 'Keep at least one photo' }; if (left.length < x.f.length || more.length) v[11] = photoText(left.concat(more));
+  }
+  if (!log.length) return { ok: true }; const now = new Date(), line = log.map(t => day(0, now) + ' ' + hm(now) + ' | ' + who + ' | ' + t).join('\n');
+  return lock(() => {
+    const sh = mine('Cleaning'), ids = sh.getRange(2, 1, Math.max(1, sh.getLastRow() - 1), 1).getDisplayValues(); for (let i = 0; i < ids.length; i++) if (ids[i][0] === x.i) {
+      v[14] = (x.ch ? x.ch + '\n' : '') + line; Object.keys(v).forEach(c => sh.getRange(i + 2, Number(c)).setNumberFormat('@').setValues([[cell(v[c])]])); fresh(); return { ok: true }; }
+    return { ok: false, error: 'This line is not here any more' };
+  });
+}
+function cleanPhoto(id, see) {                               // n|line|number
+  const m = String(id || '').match(/^n\|([a-z0-9]{10,24})\|(\d)$/); if (!m) return ''; const x = cleans().filter(o => o.i === m[1] && !o.off)[0], f = x && x.f[Number(m[2])]; return f && (see || !secret(x)) ? f.id : '';
+}
+/* first names of the cleaners. Saved for good the first time they are used */
+function first(s) { const n = clean(s, 60).split(/\s+/)[0].replace(/[^\p{L}'-]/gu, '').slice(0, 20); return n ? n[0].toUpperCase() + n.slice(1) : ''; }
+function cleaners() { try { return JSON.parse(props().getProperty('CLEANERS') || '[]'); } catch (err) { return []; } }
+function addName(n) { const l = cleaners(); if (l.length < 150 && !l.some(x => x.toLowerCase() === n.toLowerCase())) props().setProperty('CLEANERS', JSON.stringify(l.concat(n).sort((a, b) => a.localeCompare(b)))); }
+function dropName(b) { props().setProperty('CLEANERS', JSON.stringify(cleaners().filter(n => n !== b.n))); fresh(); return { ok: true, names: cleaners() }; }
+/* The two passcodes: one for the cleaners, one for the vendors. Only a scrambled copy is kept. A new passcode signs every phone out. */
+const tidy = s => String(s || '').replace(/\s/g, '').toLowerCase();
+function scramble(who, s) { const p = props(); if (!p.getProperty('SALT')) p.setProperty('SALT', code(30)); return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, p.getProperty('SALT') + who + tidy(s))); }
+function setPass(b) {
+  const who = b.who === 'vendor' ? 'vendor' : 'cleaner', other = who === 'vendor' ? 'cleaner' : 'vendor', p = tidy(b.p); if (p.length < 4 || p.length > 20) return { ok: false, error: 'Use 4 to 20 letters or numbers' };
+  if (props().getProperty('PASS_' + other) === scramble(other, p)) return { ok: false, error: 'The cleaners and the vendors need different passcodes' };
+  const o = {}; o['PASS_' + who] = scramble(who, p); o['KEY_' + who] = code(24); props().setProperties(o); CacheService.getScriptCache().remove('wrong' + who); return { ok: true };
+}
+function enter(b) {                                          // 20 wrong tries in 15 minutes: everybody new waits
+  const who = b.who === 'vendor' ? 'vendor' : 'cleaner', h = props().getProperty('PASS_' + who), c = CacheService.getScriptCache(), n = Number(c.get('wrong' + who) || 0);
+  if (!h) return { ok: false, error: 'notset' }; if (n >= 20) return { ok: false, error: 'wait' };
+  if (scramble(who, b.p) !== h) { c.put('wrong' + who, String(n + 1), 900); Utilities.sleep(700); return { ok: false, error: 'wrong' }; }
+  return { ok: true, r: who === 'vendor' ? 'looker' : 'cleaner', c: props().getProperty('KEY_' + who) };
+}
+
+/* Run this by hand to see whether the cleaning log works. It saves one test line with a small photo, looks at it as a vendor and as you, then takes the line and the photo away again. */
+function checkClean() {
+  const id = 'selfcheck' + code(8), t = cleanPic({ data: '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWGkJ6jq62rZ4C8ybqmx5moq6T/2wBDARweHigjKE4rK06kbl1upKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKT/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDIooooMz//2Q==' }); Logger.log('Photo arrived: ' + t.ok);
+  const was = cleaners(), r = cleanSave({ id: id, d: cday(), t: hm(new Date()), by: 'auto', w: 'deep', p: 'B4', n: 'Selfcheck', f: [{ l: 'Test', t: t.t }] }, 'staff'); Logger.log('Line saved: ' + JSON.stringify(r));
+  const at = who => cleanList({}, who).list.filter(x => x.i === id)[0] || {}, x = cleans().filter(x => x.i === id)[0], file = DriveApp.getFileById(x.f[0].id), box = file.getParents().next();
+  Logger.log('You see the photo: ' + ((at('staff').f || []).length === 1 && img('n|' + id + '|0', true, true).ok) + ', a vendor sees the line: ' + (at('looker').i === id) + ', a vendor cannot see the CCTV photo: ' + (!at('looker').f.length && !img('n|' + id + '|0', false, false, false).ok));
+  Logger.log('Kept in: ' + box.getName() + ', closed: ' + close(box) + ', shared with: ' + file.getSharingAccess());
+  Logger.log('Changed: ' + JSON.stringify(cleanEdit({ id: id, t: '05:00' }, 'staff')) + ' ' + at('staff').ch);
+  file.setTrashed(true); lock(() => { const sh = mine('Cleaning'), l = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getDisplayValues(); for (let i = l.length - 1; i >= 0; i--) if (l[i][0] === id) sh.deleteRow(i + 2); }); props().setProperty('CLEANERS', JSON.stringify(was)); fresh();
+  Logger.log('Test line gone: ' + !at('staff').i + '. Lines in the log: ' + cleans().length);
+}
 
 /* ===================== MUSIC: links or embed codes you add yourself ===================== */
 function music() { try { return JSON.parse(props().getProperty('MUSIC') || '[]'); } catch (err) { return []; } }
@@ -569,22 +716,19 @@ function nightly() {
   });
 }
 function cleaningSheet() {
-  const o = cleaningData(), map = o.map, days = {}, every = [], rows = map.rows || [];
-  Object.keys(map).forEach(k => { const a = k.split('|'); if (a[0] === 'c' && map[k]) (days[a[1]] = days[a[1]] || []).push(a[2]); });
-  const list = Object.keys(days).sort().reverse().slice(0, 400), today = day(0, new Date(Date.now() - 4 * 36e5));
-  const daily = list.map(d => {
-    const on = []; rows.forEach(s => s.jobs.forEach(j => { if (map['c|' + d + '|' + j.id] || ((!j.from || j.from <= d) && (!j.del || j.del > d) && (!s.del || s.del > d))) on.push(j); }));
-    const by = {}, left = []; let done = 0, checks = [];
-    on.forEach(j => { const c = map['c|' + d + '|' + j.id]; if (!c) return left.push(spot(o.job[j.id])); done++;
-      runs(c).forEach(x => { if (x.by) by[x.by] = 1; every.push([d, x.at, (o.job[j.id] || {}).s || '', j.t, x.by, x.p.length || '']); }); });
-    ['lad', 'gen', 'acc'].forEach(s => { const c = map['c|' + d + '|q-' + s]; if (c) checks = checks.concat(checksOf(c).map(x => ({ lad: 'Ladies', gen: 'Gents', acc: 'Accessible' })[s] + ' ' + x.t + ': ' + x.x)); });
-    const probs = Object.keys(map).filter(k => k.slice(0, 2) === 'i|' && k !== 'i|names' && map[k] && map[k].d === d).map(k => map[k].w + ': ' + map[k].t + (map[k].fixed ? ' (fixed)' : ''));
-    return [d, Utilities.formatDate(noon(d), TZ, 'EEEE'), done + ' of ' + on.length, d === today ? 'So far' : on.length ? Math.round(done / on.length * 100) + '%' : '', Object.keys(by).sort().join(', '), left.join(', '), checks.join('\n'), probs.join('\n')];
-  });
+  const l = cleans().filter(x => !x.off), today = cday(), first = l.reduce((m, x) => x.d < m ? x.d : m, today), daily = [], yes = (v, x) => x.w === 'toilet' ? v ? 'Yes' : 'NO' : '';
+  for (let d = today; d >= first && daily.length < 400; d = plus(d, -1)) {
+    const on = l.filter(x => x.d === d), left = [], has = (p, s, pic) => on.some(x => x.w === 'toilet' && x.p === p && x.s === s && (!pic || x.f.length)); let a = 0, b = 0;
+    Object.keys(LOO).forEach(p => CHECKS.forEach(s => { if (has(p, s)) a++; else left.push(LOO[p] + ' ' + slot(s)); if (DEEP.indexOf(s) >= 0 && has(p, s, true)) b++; }));
+    const mop = f => { const x = on.filter(x => x.w === 'mop' && x.p === f)[0]; if (!x) left.push('Mop ' + FLOORS[f].toLowerCase()); return x ? x.t + ' ' + x.n : ''; }, g = mop('ground'), c = mop('basement'), who = {}; on.forEach(x => { who[x.n] = 1; });
+    daily.push([d, Utilities.formatDate(noon(d), TZ, 'EEEE'), a + ' of 18', b + ' of 9', g, c, on.filter(x => x.w === 'deep').map(x => x.p + ' ' + ZONES[x.p] + ', ' + x.t + ' ' + x.n).join('\n'), Object.keys(who).sort().join(', '), (d === today ? 'So far: ' : '') + left.join(', ')]);
+  }
+  const old = cleaningData(), every = l.map(x => [x.d, x.t, x.w === 'toilet' ? 'Toilet' : x.w === 'mop' ? 'Nightly mop' : 'Deep clean', place(x), x.w === 'toilet' ? slot(x.s) : '', x.n, yes(x.k[0], x), yes(x.k[1], x), yes(x.k[2], x), x.f.length || '', x.by, x.ch]);
+  Object.keys(old.map).forEach(k => { const a = k.split('|'), c = old.map[k]; if (a[0] !== 'c' || !c || /^q-/.test(a[2])) return; runs(c).forEach(x => every.push([a[1], x.at, 'Old cleaning table', spot(old.job[a[2]]), '', x.by, '', '', '', x.p.length || '', '', ''])); });
   const ss = own('REPORTS', 'Cleaning reports', '5. Cleaning');
-  fill(ss, 'Daily reports', ['Date', 'Day', 'Done', '%', 'Cleaned by', 'Not done', 'Toilet checks', 'Problems'], daily, [95, 95, 80, 60, 160, 320, 300, 260]);
-  fill(ss, 'Every clean', ['Date', 'Time', 'Area', 'Job', 'Cleaned by', 'Photos'], every.sort((a, b) => a[0] + a[1] < b[0] + b[1] ? 1 : -1), [95, 70, 160, 160, 160, 70]);
-  const first = ss.getSheetByName('Sheet1'); if (first) ss.deleteSheet(first);
+  fill(ss, 'Daily reports', ['Date', 'Day', 'Toilet checks', 'Toilets with photos', 'Mop, ground floor', 'Mop, basement', 'Deep cleaned', 'Cleaned by', 'Not done'], daily, [95, 95, 90, 90, 120, 120, 260, 160, 320]);
+  fill(ss, 'Every clean', ['Date', 'Time', 'What', 'Where', 'Check', 'Name', 'Flush working', 'Toilet roll', 'Basic cleaning', 'Photos', 'Time was', 'Changes'], every.sort((a, b) => a[0] + a[1] < b[0] + b[1] ? 1 : -1), [95, 70, 130, 200, 90, 110, 70, 70, 70, 60, 110, 300]);
+  const sheet1 = ss.getSheetByName('Sheet1'); if (sheet1) ss.deleteSheet(sheet1);
 }
 function fill(ss, name, head, rows, wide) {
   const sh = ss.getSheetByName(name) || ss.insertSheet(name), all = [head].concat(rows).map(r => r.map(cell)); sh.clearContents(); room(sh, all.length);
@@ -605,7 +749,7 @@ function own(key, name, folder) {                           // a Sheet this scri
 }
 function mine(name) {
   const ss = own('HQ', 'Kingston Headquarters'); let sh = ss.getSheetByName(name);
-  if (!sh) { sh = ss.insertSheet(name); sh.getRange(1, 1, 1, HEAD[name].length).setValues([HEAD[name]]).setFontWeight('bold').setBackground('#1F3D33').setFontColor('#ffffff'); sh.getRange('A:K').setNumberFormat('@'); sh.setFrozenRows(1);
+  if (!sh) { sh = ss.insertSheet(name); sh.getRange(1, 1, 1, HEAD[name].length).setValues([HEAD[name]]).setFontWeight('bold').setBackground('#1F3D33').setFontColor('#ffffff'); sh.getRange('A:O').setNumberFormat('@'); sh.setFrozenRows(1);
     const first = ss.getSheetByName('Sheet1'); if (first) ss.deleteSheet(first); }
   return sh;
 }
