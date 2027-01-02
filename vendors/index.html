@@ -28,14 +28,14 @@
 <body>
 <header><div><div style="flex:1"><h1>Terminal Kingston</h1><p>Vendors</p></div><span id="homeBox"></span></div></header>
 <main id="main"></main>
-<script src="../hq.js"></script>
+<script src="../hq.js?v=5"></script>
 <script>
 {
 const { get, put, esc, nice, inside } = HQ, $ = i => document.getElementById(i), main = $('main');
 const OFFICE = inside && !/[?&]look/.test(location.search), WHO = OFFICE ? ['staff'] : ['vendor', 'staff'];
 const TAGS = ['Toilets', 'Cleaning', 'Bins', 'Kayana', 'Electricity', 'Water or gas', 'Customers', 'Other'];
 const ICON = { clean: '<path d="M19 4l-7 8M9.5 10.5l5 4.5-3 6H4c2-2 2.5-6 5.5-10.5z"/>', tell: '<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/>', music: '<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>' };
-const MOST = 4, BIG = 104857600;
+const MOST = 4;
 let page = '', T = blank(), sending = false;
 function blank() { return { kind: '', tag: '', text: '', anon: null, name: get('hq.stall') || '', files: [] }; }
 HQ.arrive('vendor');
@@ -73,36 +73,16 @@ async function start() {
   try { await HQ.call(WHO, 'hello'); } catch (e) { if (e.message === 'join') lock(); }      // only checks that the link still works
 }
 
-/* ---------- photos and videos: photos are made smaller first, videos go as they are, in parts ---------- */
-async function small(file) {
-  const u = URL.createObjectURL(file);
-  try { const im = new Image(); im.src = u; await im.decode(); const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-    const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .82)); if (!b) throw 0; return b; } finally { URL.revokeObjectURL(u); }
-}
+/* ---------- photos and videos ---------- */
 async function addFiles(list) {
   let no = list.length > MOST - T.files.length ? 'Only ' + MOST + ' photos or videos in one message.' : ''; const mine = T, lab = $('tAdd'); if (lab) lab.textContent = 'Opening';
-  for (const f of list.slice(0, MOST - T.files.length)) {
-    const v = /^video\//.test(f.type) || (!f.type && /\.(mov|mp4|m4v|webm|3gp)$/i.test(f.name));
-    if (v && f.size > BIG) { no = 'That video is ' + Math.round(f.size / 1048576) + ' MB. The most is 100 MB. Choose a shorter one.'; continue; }
-    try { const b = v ? f : await small(f); mine.files.push({ k: v ? 'v' : 'p', blob: b, mime: v ? (f.type.split(';')[0] || 'video/mp4') : 'image/jpeg', url: URL.createObjectURL(b) }); } catch (e) { no = 'That one did not open. Choose a photo or a video.'; }
-  }
+  for (const f of list.slice(0, MOST - T.files.length)) try { mine.files.push(await HQ.pick(f)); } catch (e) { no = e.message; }
   if (page === 'tell' && mine === T) { VIEW.tell(); $('tNo').textContent = no; }
-}
-const b64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = no; r.readAsDataURL(b); });
-async function upload(f, tell) {
-  let miss = 0;
-  while (!f.done) {
-    try {
-      if (!f.t) { const s = await HQ.call(WHO, 'up0', { mime: f.mime, size: f.blob.size }); f.t = s.t; f.part = s.part; f.from = 0; }
-      const r = await HQ.call(WHO, 'up', { t: f.t, from: f.from, data: await b64(f.blob.slice(f.from, f.from + f.part)) });
-      if (r.next <= f.from && !r.done) throw Error('The signal is weak. Try again'); f.from = r.next; f.done = !!r.done; miss = 0; tell(f.from / f.blob.size);
-    } catch (e) { if (/was stopped/.test(e.message)) f.t = ''; if (e.message === 'join' || /^(Only|That is|Too many)/.test(e.message) || ++miss > 3) throw e; await new Promise(k => setTimeout(k, 1500 * miss)); }
-  }
 }
 async function send(b) {
   sending = true; b.disabled = true; b.textContent = 'Sending'; $('tNo').textContent = ''; let wake; try { if (T.files.length) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
   try {
-    for (const [i, f] of T.files.entries()) { const say = p => { b.textContent = (T.files.length > 1 ? 'Sending ' + (i + 1) + ' of ' + T.files.length : f.k === 'v' ? 'Sending video' : 'Sending photo') + ', ' + Math.round(p * 100) + '%'; }; if (f.k === 'v') $('tStay').hidden = false; if (!f.done) { say((f.from || 0) / f.blob.size); await upload(f, say); } }
+    for (const [i, f] of T.files.entries()) { const say = p => { b.textContent = (T.files.length > 1 ? 'Sending ' + (i + 1) + ' of ' + T.files.length : f.k === 'v' ? 'Sending video' : 'Sending photo') + ', ' + Math.round(p * 100) + '%'; }; if (f.k === 'v') $('tStay').hidden = false; if (!f.done) { say((f.from || 0) / f.blob.size); await HQ.upload(WHO, f, say); } }
     b.textContent = 'Sending'; await HQ.call(WHO, 'say', { kind: T.kind, tag: T.tag, text: T.text, name: T.anon ? '' : T.name, files: T.files.map(f => f.t) });
     if (!T.anon) put('hq.stall', T.name.trim()); T.files.forEach(f => URL.revokeObjectURL(f.url)); T = blank(); sending = false; go('sent');
   } catch (x) { sending = false; if (x.message === 'join') return lock(); if (/did not arrive/.test(x.message)) T.files.forEach(f => { f.t = ''; f.from = 0; f.done = false; }); $('tStay').hidden = true; $('tNo').textContent = x.message.replace(/\.$/, '') + '. Your message is still here.'; b.disabled = false; b.textContent = 'Send'; }

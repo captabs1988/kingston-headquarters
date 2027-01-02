@@ -1,4 +1,4 @@
-/* Shared by the Owners, Vendors and Who is here pages. No codes are written here: each phone keeps the code from its own private link. */
+/* Shared by the Owners, Vendors and Who is here pages, and by the Record page in the personal-assistant repo. No codes are written here: each phone keeps the code from its own private link. */
 const HQ = (() => {
   const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
@@ -47,7 +47,39 @@ const HQ = (() => {
   function photos(box, who) {
     viewer = who;
     const io = new IntersectionObserver(l => l.forEach(x => { if (!x.isIntersecting) return; io.unobserve(x.target); const b = x.target; load(who, b.dataset.p).then(u => { b.innerHTML = '<img alt="Photo">'; b.firstChild.src = u; }, () => { b.textContent = 'No photo'; }); }), { rootMargin: '200px' });
-    box.querySelectorAll('[data-p]').forEach(b => io.observe(b));
+    box.querySelectorAll('[data-p]').forEach(b => { if (!b.querySelector('img')) io.observe(b); });
+  }
+  /* ---------- adding photos and videos: photos are made smaller first, videos go as they are, in parts ---------- */
+  const MB100 = 104857600, isVideo = f => /^video\//.test(f.type) || (!f.type && /\.(mov|mp4|m4v|webm|3gp)$/i.test(f.name));
+  async function small(file) {
+    const u = URL.createObjectURL(file);
+    try {
+      const im = new Image(); im.src = u; await im.decode();
+      const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .82)); if (!b) throw 0; return b;
+    } finally { URL.revokeObjectURL(u); }
+  }
+  async function pick(f) {                                   // one chosen file, ready to send. Says what is wrong in plain words
+    const v = isVideo(f); if (v && f.size > MB100) throw Error('That video is ' + Math.round(f.size / 1048576) + ' MB. The most is 100 MB. Choose a shorter one.');
+    let b; try { b = v ? f : await small(f); } catch (e) { throw Error('That one did not open. Choose a photo or a video.'); }
+    return { k: v ? 'v' : 'p', blob: b, mime: v ? (f.type.split(';')[0] || 'video/mp4') : 'image/jpeg', url: URL.createObjectURL(b) };
+  }
+  const b64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = no; r.readAsDataURL(b); });
+  async function upload(who, f, tell, more) {                // carries on from the last part that arrived. f.stop ends it
+    let miss = 0;
+    while (!f.done && !f.stop) {
+      try {
+        if (!f.t) { const s = await call(who, 'up0', { ...more, mime: f.mime, size: f.blob.size }); f.t = s.t; f.part = s.part; f.from = 0; }
+        const r = await call(who, 'up', { t: f.t, from: f.from, data: await b64(f.blob.slice(f.from, f.from + f.part)) });
+        if (r.next <= f.from && !r.done) throw Error('The signal is weak. Try again');
+        f.from = r.next; f.done = !!r.done; miss = 0; tell(f.from / f.blob.size);
+      } catch (e) {
+        if (/was stopped/.test(e.message)) f.t = '';
+        if (e.message === 'join' || /^(Only|That is|Too many)/.test(e.message) || ++miss > 3) throw e;
+        await new Promise(k => setTimeout(k, 1500 * miss));
+      }
+    }
   }
   /* photos and videos under one entry */
   const pics = x => { const p = x.p || [], v = x.v || []; return p.length + v.length ? `<div class="pics">${p.map(i => `<button data-p="${esc(i)}" aria-label="Open photo">Photo</button>`).join('')}${v.map(i => `<button data-film="${esc(i)}" aria-label="Play video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>Video</button>`).join('')}</div>` : ''; };
@@ -94,5 +126,5 @@ const HQ = (() => {
   const HOME = '<button class="home" aria-label="Change door" id="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></button>';
   /* arriving with a private link: keep it, then take it out of the address bar */
   function arrive(door) { const r = join(location.hash); if (r) { history.replaceState(null, '', location.pathname + location.search); } if (!inside && r === door) put('hq.door', door); return r; }
-  return { get, put, esc, key, join, call, toast, copy, nice, lock, office, photos, pics, log, inside, home, HOME, arrive };
+  return { get, put, esc, key, join, call, toast, copy, nice, lock, office, photos, pics, pick, upload, log, inside, home, HOME, arrive };
 })();

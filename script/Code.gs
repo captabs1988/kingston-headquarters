@@ -3,7 +3,7 @@
  *
  * It only READS your checklist, toilet reports, cleaning table and owner briefings. It never changes them.
  * It writes two files of its own:
- *   "Kingston Headquarters"  vendor messages, who arrived and left
+ *   "Kingston Headquarters"  vendor messages, who arrived and left, photos of your updates
  *   "Cleaning reports"       one line per day, and one line per clean (made again every night)
  *
  * SET UP (about 5 minutes, easiest on a laptop)
@@ -97,7 +97,7 @@ function doPost(e) {
     }
     if (owner && b.a === 'pdf') return json(pdf(String(b.date || '')));
     if (owner && b.a === 'vid') return json(vid(b, staff));
-    if (r !== 'owner' && b.a === 'up0') return json(up0(b));
+    if (r !== 'owner' && b.a === 'up0') return json(up0(b, staff));
     if (r !== 'owner' && b.a === 'up') return json(up(b));
     if (staff) switch (b.a) {
       case 'inbox': return json({ ok: true, list: messages().filter(m => m.status !== 'DONE' || m.date >= day(-14)).slice(0, 60) });
@@ -107,6 +107,9 @@ function doPost(e) {
       case 'setmusic': return json(setMusic(b.list));
       case 'links': return json({ ok: true, links: links() });
       case 'voice': return json(voice(b));
+      case 'attach': return json(attach(b));
+      case 'detach': return json(detach(b));
+      case 'pics': { const m = updatePics(), out = {}; Object.keys(m).forEach(k => { if (m[k].some(Boolean)) out[k] = kinds(m[k]); }); return json({ ok: true, m: out }); }
     }
     return json({ ok: false, error: 'not allowed' });
   } catch (err) { return json({ ok: false, error: String(err && err.message || err) }); }
@@ -143,8 +146,13 @@ function cleaningOnly(days) {                               // vendors: what was
 }
 
 function briefings(from, add) {
-  const sh = tab('BRIEF', 'Briefings'); if (sh.getLastRow() < 2) return;
-  sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues().forEach(r => { const d = txt(r[1], 'yyyy-MM-dd'); if (r[4] && d >= from) add({ d: d, t: txt(r[2], 'HH:mm'), k: 'brief', g: String(r[3] || 'General'), x: String(r[4]) }); });
+  const sh = tab('BRIEF', 'Briefings'); if (sh.getLastRow() < 2) return; const pics = updatePics();
+  sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues().forEach(r => {
+    const d = txt(r[1], 'yyyy-MM-dd'); if (!r[4] || d < from) return;
+    const x = { d: d, t: txt(r[2], 'HH:mm'), k: 'brief', g: String(r[3] || 'General'), x: String(r[4]) }, id = root(r[0]), l = pics[id];
+    if (l && l.some(Boolean)) ['p', 'v'].forEach(k => { const w = l.map((f, i) => f && f.k === k ? 'b|' + id + '|' + i : '').filter(String); if (w.length) x[k] = w; });
+    add(x);
+  });
 }
 
 function logs(from, add) {
@@ -274,7 +282,7 @@ function check() {
 }
 
 /* ===================== VENDORS ===================== */
-const HEAD = { Messages: ['ID', 'Date', 'Time', 'Type', 'About', 'Message', 'Name', 'Status', 'Sent to owners on', 'at', 'Photos and videos'], People: ['Date', 'Time', 'Name', 'Who', 'What', 'Logged by'] };
+const HEAD = { Messages: ['ID', 'Date', 'Time', 'Type', 'About', 'Message', 'Name', 'Status', 'Sent to owners on', 'at', 'Photos and videos'], People: ['Date', 'Time', 'Name', 'Who', 'What', 'Logged by'], 'Update photos': ['Update', 'Date', 'Time', 'Photos and videos'] };
 function say(b, r) {
   const text = clean(b.text, 1500), kind = KINDS.indexOf(b.kind) >= 0 ? b.kind : KINDS[2], tag = clean(b.tag, 30), name = clean(b.name, 60);
   if (!text) return { ok: false, error: 'Write your message first' };
@@ -302,18 +310,18 @@ function mark(id, to) {
 
 /* ===================== PHOTOS AND VIDEOS WITH A VENDOR'S MESSAGE =====================
    They arrive in parts of 3 MB and go straight into the folder "6. Vendor messages". The owners can open them only after you send them the message. */
-const MEDIA = '6. Vendor messages', PART = 3145728, MAX = 104857600, GOOGLE = 'https://www.googleapis.com/';
+const MEDIA = '6. Vendor messages', UPDATES = '7. Update photos', PART = 3145728, MAX = 104857600, GOOGLE = 'https://www.googleapis.com/';
 function pass(more) { return Object.assign({ Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, more); }
-function shelf() {
-  return lock(() => { const root = DriveApp.getFolderById(props().getProperty('ROOT')), it = root.getFoldersByName(MEDIA); while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) return f; } return root.createFolder(MEDIA); });
+function shelf(name) {
+  return lock(() => { const top = DriveApp.getFolderById(props().getProperty('ROOT')), it = top.getFoldersByName(name); while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) return f; } return top.createFolder(name); });
 }
-function up0(b) {                                            // start: what is coming and how big
+function up0(b, staff) {                                            // start: what is coming and how big
   const mime = String(b.mime || '').split(';')[0], size = Math.floor(Number(b.size)) || 0;
   if (!/^(image\/jpeg|video\/[\w.+-]{1,40})$/.test(mime)) return { ok: false, error: 'Only photos and videos can be added' };
   if (size < 1 || size > MAX) return { ok: false, error: 'That is too big. The most is 100 MB' };
   if (!allow('up', 80)) return { ok: false, error: 'Too many photos and videos right now. Try again in an hour' };
   const t = code(24), r = UrlFetchApp.fetch(GOOGLE + 'upload/drive/v3/files?uploadType=resumable&fields=id', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: pass({ 'X-Upload-Content-Type': mime, 'X-Upload-Content-Length': String(size) }),
-    payload: JSON.stringify({ name: 'Not sent ' + t, mimeType: mime, parents: [shelf().getId()] }) }), url = headOf(r, 'location');
+    payload: JSON.stringify({ name: 'Not sent ' + t, mimeType: mime, parents: [shelf(staff && b.to === 'update' ? UPDATES : MEDIA).getId()] }) }), url = headOf(r, 'location');
   if (r.getResponseCode() !== 200 || !url) { Logger.log('Upload start ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 300)); return { ok: false, error: 'Google Drive did not open. Try again' }; }
   hold(t, { url: url, mime: mime, size: size, got: 0 }); return { ok: true, t: t, part: PART };
 }
@@ -342,6 +350,7 @@ function got(list) {                                         // the finished upl
 function shots(s) { return String(s || '').split('\n').map(x => x.match(/^(Photo|Video) \S+\/d\/([\w-]+)\//)).filter(Boolean).map(m => ({ k: m[1] === 'Video' ? 'v' : 'p', id: m[2] })); }
 function refs(m, k) { return m.f.map((x, i) => x === k ? 'v|' + m.id + '|' + i : '').filter(String); }
 function media(ref, staff) {                                 // v|message|number. Owners: only when the message was sent to them
+  const u = String(ref || '').match(/^b\|([\w-]{4,40})\|(\d{1,2})$/); if (u) return staff || isFinal(u[1]) ? (updatePics()[u[1]] || [])[Number(u[2])] || null : null;
   const m = String(ref || '').match(/^v\|(V[0-9a-f]{8,30})\|([0-3])$/); if (!m) return null;
   const r = table('Messages').filter(x => x[0] === m[1])[0]; return r && (staff || r[8]) ? shots(r[10])[Number(m[2])] || null : null;
 }
@@ -355,12 +364,50 @@ function piece(id, from) {
   const d = r.getContent(), all = headOf(r, 'content-range').match(/\/(\d+)$/);
   return { ok: true, data: Utilities.base64Encode(d), mime: headOf(r, 'content-type').split(';')[0], next: from + d.length, size: all ? Number(all[1]) : d.length };
 }
+
+/* ===================== PHOTOS AND VIDEOS WITH AN UPDATE TO THE OWNERS =====================
+   Kept under the update's own id, from the moment you add them to the draft. Owners can open them only while that update is in the briefings sheet: after Final, and not after Take back. */
+function root(id) { id = String(id || '').replace(/-0$/, ''); return /^[\w-]{4,40}$/.test(id) ? id : ''; }   // the AI wording gives the first line the same id with -0
+function row4(s) { return String(s || '').split('\n').filter(String).map(x => shots(x)[0] || null); }        // a removed one leaves an empty place, so the others keep their number
+function kinds(l) { return l.map(f => f ? f.k : ''); }
+function updatePics() {
+  const sh = own('HQ', 'Kingston Headquarters').getSheetByName('Update photos'), n = sh ? sh.getLastRow() - 1 : 0, m = {};
+  if (n > 0) sh.getRange(2, 1, n, 4).getDisplayValues().forEach(r => { if (r[0]) m[r[0]] = row4(r[3]); }); return m;
+}
+function isFinal(id) { const sh = tab('BRIEF', 'Briefings'), n = sh.getLastRow() - 1; return n > 0 && sh.getRange(2, 1, n, 1).getDisplayValues().some(r => root(r[0]) === id); }
+function change(id, fn) {
+  return lock(() => {
+    const sh = mine('Update photos'), n = sh.getLastRow() - 1, ids = n > 0 ? sh.getRange(2, 1, n, 1).getDisplayValues().map(r => r[0]) : [], i = ids.indexOf(id), at = i < 0 ? n + 2 : i + 2, now = new Date();
+    const l = fn(i < 0 ? [] : row4(sh.getRange(at, 4, 1, 1).getDisplayValues()[0][0]), now); if (i < 0 && !l.length) return l;
+    room(sh, at); sh.getRange(at, 1, 1, 4).setNumberFormat('@').setValues([[id, day(0, now), hm(now), l.map(f => f ? (f.k === 'v' ? 'Video ' : 'Photo ') + 'https://drive.google.com/file/d/' + f.id + '/view' : 'Removed').join('\n')]]);
+    fresh(); return l;
+  });
+}
+function attach(b) {
+  const id = root(b.id), f = got([b.t]); if (!id) return { ok: false, error: 'bad id' }; if (!f || !f.length) return { ok: false, error: 'This photo or video did not arrive' };
+  let at = -1, full = false;
+  const l = change(id, (l, now) => {
+    at = l.findIndex(x => x && x.id === f[0].id); if (at >= 0) return l;                      // the answer got lost and the phone asked again
+    if (l.filter(Boolean).length >= 6) { full = true; return l; } at = l.length;
+    try { DriveApp.getFileById(f[0].id).setName(day(0, now) + ' ' + hm(now).replace(':', '') + ' ' + id + ' ' + (at + 1) + (f[0].k === 'v' ? /quicktime/.test(f[0].mime) ? '.mov' : '.mp4' : '.jpg')); } catch (err) {}
+    return l.concat([f[0]]);
+  });
+  return full ? { ok: false, error: 'Only 6 photos or videos in one update' } : { ok: true, i: at, l: kinds(l) };
+}
+function detach(b) {                                         // one of them, or all when no number is given. They go to the Drive bin
+  const id = root(b.id), one = b.i == null ? -1 : Number(b.i); if (!id) return { ok: false, error: 'bad id' };
+  const bin = f => { if (f) try { DriveApp.getFileById(f.id).setTrashed(true); } catch (err) {} return null; };
+  return { ok: true, l: kinds(change(id, l => { if (one >= 0) return l.map((f, i) => i === one ? bin(f) : f); l.forEach(bin); return []; })) };
+}
+
 /* Run this by hand to see whether uploads work. It sends a small test file to Drive in two parts, reads it back and bins it. */
 function checkUpload() {
-  const size = PART + 1000, s = up0({ mime: 'video/mp4', size: size }); if (!s.ok) return Logger.log('Start: ' + s.error); let from = 0;
+  const size = PART + 1000, s = up0({ mime: 'video/mp4', size: size, to: 'update' }, true); if (!s.ok) return Logger.log('Start: ' + s.error); let from = 0;
   while (from < size) { const r = up({ t: s.t, from: from, data: Utilities.base64Encode(Utilities.newBlob(new Array(Math.min(PART, size - from) + 1).join('k')).getBytes()) }); Logger.log('Part from ' + from + ': ' + JSON.stringify(r)); if (!r.ok || r.next <= from) return; from = r.next; }
   const id = held(s.t).id, a = piece(id, 0), z = a.ok ? piece(id, a.next) : a; Logger.log('Read back: ' + (z.ok && z.next === size && z.size === size ? 'all ' + size + ' bytes' : 'NOT complete ' + JSON.stringify([a.next, a.size, z.next, z.size, z.error])));
-  const f = DriveApp.getFileById(id); Logger.log('Kept in: ' + f.getParents().next().getName()); f.setTrashed(true); Logger.log('Test file binned');
+  const f = DriveApp.getFileById(id); Logger.log('Kept in: ' + f.getParents().next().getName());
+  const t = 'selfcheck' + code(6), on = attach({ id: t, t: s.t }); Logger.log('With a draft: ' + JSON.stringify(on) + ', you can open it: ' + !!media('b|' + t + '|0', true) + ', owners can open it: ' + !!media('b|' + t + '|0', false));
+  detach({ id: t }); Logger.log('Test file binned: ' + DriveApp.getFileById(id).isTrashed());
 }
 
 /* ===================== ARRIVED / LEFT: site staff only ===================== */
@@ -410,9 +457,9 @@ function voice(b) {
 function nightly() {
   const go = (name, fn) => { try { fn(); } catch (err) { Logger.log(name + ': ' + err); } };
   go('Cleaning reports', cleaningSheet);
-  go('Vendor files', () => {                                 // a photo or video that was added but never sent goes to the bin after a day
-    const top = DriveApp.getFolderById(props().getProperty('ROOT')).getFoldersByName(MEDIA), old = new Date(Date.now() - 864e5);
-    while (top.hasNext()) { const it = top.next().getFiles(); while (it.hasNext()) { const f = it.next(); if (/^Not sent [0-9a-f]{24}$/.test(f.getName()) && f.getDateCreated() < old) f.setTrashed(true); } }
+  go('Unsent files', () => {                                 // a photo or video that was added but never sent goes to the bin after a day
+    const old = new Date(Date.now() - 864e5);
+    [MEDIA, UPDATES].forEach(name => { const top = DriveApp.getFolderById(props().getProperty('ROOT')).getFoldersByName(name); while (top.hasNext()) { const it = top.next().getFiles(); while (it.hasNext()) { const f = it.next(); if (/^Not sent [0-9a-f]{24}$/.test(f.getName()) && f.getDateCreated() < old) f.setTrashed(true); } } });
   });
   go('Food safety folder', () => {
     [DriveApp.getFolderById(props().getProperty('ROOT')).getFoldersByName('2. Monthly Food Safety Reports'), DriveApp.getFoldersByName('Terminal Kingston Food Safety Reports')].forEach(it => { while (it.hasNext()) { const f = it.next(); if (!f.isTrashed() && !f.getFiles().hasNext() && !f.getFolders().hasNext()) f.setTrashed(true); } });   // only when it is empty
