@@ -485,6 +485,23 @@ function gather() {                                          // since 31 Dec 202
   return n;
 }
 
+// Self-check for Documents. Choose checkDocs in the editor and press Run. It adds 2 small test files to the VIP folder, opens, renames and bins them.
+function checkDocs() {
+  [['text/plain', 'Self check words.txt', 'Kingston test'], ['text/csv', 'Self check numbers.csv', 'a,b\n1,2']].forEach(x => {
+    const f = shelf(VIP).createFile(Utilities.newBlob(x[2], x[0], x[1])), id = f.getId();
+    fresh();
+    const l = docs().vip.filter(v => v.id === id)[0], o = openDoc({ id: id }), p = face(id);
+    Logger.log(x[1] + ': ' + JSON.stringify(l) + ', opens as: ' + (o.ok ? Utilities.newBlob(Utilities.base64Decode(o.data)).getDataAsString().slice(0, 5) + ' ' + o.size + ' bytes' : o.error) + ', picture: ' + (p.ok ? 'yes' : p.error) + ', shared with: ' + f.getSharingAccess());
+    const r = nameDoc({ id: id, n: 'one two three four five six' });
+    Logger.log('Renamed: ' + r.vip.filter(v => v.id === id).map(v => v.n) + ', in Drive: ' + DriveApp.getFileById(id).getName());
+    Logger.log('Binned: ' + !binDoc({ id: id }).vip.some(v => v.id === id));
+  });
+  const left = shelf(VIP).getFiles();
+  let n = 0;
+  while (left.hasNext()) if (!left.next().isTrashed()) n++;
+  Logger.log('Left in the VIP folder: ' + n);
+}
+
 /* Run this by hand to see whether uploads work. It sends a small test file to Drive in two parts, reads it back and bins it. */
 function checkUpload() {
   const size = PART + 1000, s = up0({ mime: 'video/mp4', size: size, to: 'update' }, true); if (!s.ok) return Logger.log('Start: ' + s.error); let from = 0;
