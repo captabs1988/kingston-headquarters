@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="../icon.png">
 <link rel="icon" href="../icon.png">
 <title>Owners, Terminal Kingston</title>
-<link rel="stylesheet" href="../hq.css">
+<link rel="stylesheet" href="../hq.css?v=6">
 <style>
 #new{position:sticky;top:10px;z-index:3;box-shadow:0 8px 20px -8px #0009}
 #live{display:flex;align-items:center;gap:8px}#live::before{content:"";width:9px;height:9px;border-radius:50%;background:#6fd3a0;flex:none}#live.off::before{background:#ffd04a}
@@ -17,9 +17,9 @@
 </style>
 </head>
 <body>
-<header><div><div style="flex:1"><h1>Terminal Kingston</h1><p id="live" class="off">Loading</p></div><span id="homeBox"></span></div></header>
+<header><div><div style="flex:1"><h1>Terminal Kingston</h1><p id="live" class="off">Loading</p></div><span id="homeBox"></span></div><div id="swap" style="display:block"></div></header>
 <main id="main"></main>
-<script src="../hq.js?v=5"></script>
+<script src="../hq.js?v=6"></script>
 <script>
 {
 const { get, put, esc, nice, inside } = HQ, main = document.getElementById('main'), WHO = inside ? ['staff', 'owner'] : ['owner', 'staff'];
@@ -28,7 +28,7 @@ const SHOW = [['all', 'All logs', () => true], ['brief', 'Briefings', has('brief
 let show = get('hq.show') || 'all', days = 3, D = null, sig = '', waiting = null, busy = false, err = '';
 if (!SHOW.some(s => s[0] === show)) show = 'all';
 HQ.arrive('owner');
-document.getElementById('homeBox').innerHTML = HQ.HOME; document.getElementById('home').onclick = HQ.home;
+document.getElementById('swap').outerHTML = HQ.SWAP('owners'); document.getElementById('homeBox').innerHTML = HQ.HOME; document.getElementById('home').onclick = HQ.home;
 
 const NONE = { all: 'Nothing logged in these days.', brief: 'No briefings in these days.', report: 'No daily reports in these days.', toilet: 'No toilet updates in these days.', clean: 'No cleaning logged in these days.', supply: 'No supplies check in these days. It is done once a week.', people: 'Nobody logged in or out in these days.', vendor: 'No vendor messages in these days.', edit: 'Nothing was edited in these days.', fault: 'No faults in these days.' };
 const dayName = d => d === D.today ? 'Today' : nice(d, { weekday: 'long' });

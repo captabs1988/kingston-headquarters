@@ -97,6 +97,9 @@ function doPost(e) {
     }
     if (owner && b.a === 'pdf') return json(pdf(String(b.date || '')));
     if (owner && b.a === 'vid') return json(vid(b, staff));
+    if (owner && b.a === 'docs') return json(docs());
+    if (owner && b.a === 'face') return json(face(String(b.id || '')));
+    if (owner && b.a === 'open') return json(openDoc(b));
     if (r !== 'owner' && b.a === 'up0') return json(up0(b, staff));
     if (r !== 'owner' && b.a === 'up') return json(up(b));
     if (staff) switch (b.a) {
@@ -109,6 +112,9 @@ function doPost(e) {
       case 'voice': return json(voice(b));
       case 'attach': return json(attach(b));
       case 'detach': return json(detach(b));
+      case 'keepdoc': return json(keepDoc(b));
+      case 'namedoc': return json(nameDoc(b));
+      case 'bindoc': return json(binDoc(b));
       case 'pics': { const m = updatePics(), out = {}; Object.keys(m).forEach(k => { if (m[k].some(Boolean)) out[k] = kinds(m[k]); }); return json({ ok: true, m: out }); }
     }
     return json({ ok: false, error: 'not allowed' });
@@ -310,18 +316,24 @@ function mark(id, to) {
 
 /* ===================== PHOTOS AND VIDEOS WITH A VENDOR'S MESSAGE =====================
    They arrive in parts of 3 MB and go straight into the folder "6. Vendor messages". The owners can open them only after you send them the message. */
-const MEDIA = '6. Vendor messages', UPDATES = '7. Update photos', PART = 3145728, MAX = 104857600, GOOGLE = 'https://www.googleapis.com/';
+const MEDIA = '6. Vendor messages', UPDATES = '7. Update photos', VIP = '8. VIP documents', CLOSED = [MEDIA, UPDATES, VIP], PART = 3145728, MAX = 104857600, GOOGLE = 'https://www.googleapis.com/';
 function pass(more) { return Object.assign({ Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, more); }
-function shelf(name) {
-  return lock(() => { const top = DriveApp.getFolderById(props().getProperty('ROOT')), it = top.getFoldersByName(name); while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) return f; } return top.createFolder(name); });
+function shelf(name) {                                        // one of the folders inside the Kingston folder. Made when it is missing, and then closed
+  const top = DriveApp.getFolderById(props().getProperty('ROOT')), look = () => { const it = top.getFoldersByName(name); while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) return f; } return null; };
+  return look() || lock(() => { const was = look(); if (was) return was; const f = top.createFolder(name); close(f); return f; });
+}
+/* Closed: only you and this script can open it, also when the Kingston folder around it is shared by link. Says whether it worked. */
+function close(f) {
+  const r = UrlFetchApp.fetch(GOOGLE + 'drive/v3/files/' + f.getId() + '?fields=inheritedPermissionsDisabled', { method: 'patch', contentType: 'application/json', muteHttpExceptions: true, headers: pass({}), payload: JSON.stringify({ inheritedPermissionsDisabled: true }) });
+  const ok = r.getResponseCode() === 200 && /true/.test(r.getContentText()); if (!ok) Logger.log('Not closed: ' + f.getName() + ' ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 300)); return ok;
 }
 function up0(b, staff) {                                            // start: what is coming and how big
   const mime = String(b.mime || '').split(';')[0], size = Math.floor(Number(b.size)) || 0;
-  if (!/^(image\/jpeg|video\/[\w.+-]{1,40})$/.test(mime)) return { ok: false, error: 'Only photos and videos can be added' };
+  const vip = staff && b.to === 'vip'; if (!(vip ? /^[\w.+-]{1,40}\/[\w.+-]{1,100}$/ : /^(image\/jpeg|video\/[\w.+-]{1,40})$/).test(mime)) return { ok: false, error: 'Only photos and videos can be added' };
   if (size < 1 || size > MAX) return { ok: false, error: 'That is too big. The most is 100 MB' };
   if (!allow('up', 80)) return { ok: false, error: 'Too many photos and videos right now. Try again in an hour' };
   const t = code(24), r = UrlFetchApp.fetch(GOOGLE + 'upload/drive/v3/files?uploadType=resumable&fields=id', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: pass({ 'X-Upload-Content-Type': mime, 'X-Upload-Content-Length': String(size) }),
-    payload: JSON.stringify({ name: 'Not sent ' + t, mimeType: mime, parents: [shelf(staff && b.to === 'update' ? UPDATES : MEDIA).getId()] }) }), url = headOf(r, 'location');
+    payload: JSON.stringify({ name: 'Not sent ' + t, mimeType: mime, parents: [shelf(vip ? VIP : staff && b.to === 'update' ? UPDATES : MEDIA).getId()] }) }), url = headOf(r, 'location');
   if (r.getResponseCode() !== 200 || !url) { Logger.log('Upload start ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 300)); return { ok: false, error: 'Google Drive did not open. Try again' }; }
   hold(t, { url: url, mime: mime, size: size, got: 0 }); return { ok: true, t: t, part: PART };
 }
@@ -360,7 +372,7 @@ function vid(b, staff) {                                     // a video goes bac
 }
 function piece(id, from) {
   const r = UrlFetchApp.fetch(GOOGLE + 'drive/v3/files/' + id + '?alt=media', { muteHttpExceptions: true, headers: pass({ Range: 'bytes=' + from + '-' + (from + PART - 1) }) }), n = r.getResponseCode();
-  if (n !== 200 && n !== 206) { Logger.log('Video ' + n + ' ' + r.getContentText().slice(0, 300)); return { ok: false, error: 'The video did not open. Try again' }; }
+  if (n !== 200 && n !== 206) { Logger.log('File ' + n + ' ' + r.getContentText().slice(0, 300)); return { ok: false, error: 'It did not open. Try again' }; }
   const d = r.getContent(), all = headOf(r, 'content-range').match(/\/(\d+)$/);
   return { ok: true, data: Utilities.base64Encode(d), mime: headOf(r, 'content-type').split(';')[0], next: from + d.length, size: all ? Number(all[1]) : d.length };
 }
@@ -398,6 +410,79 @@ function detach(b) {                                         // one of them, or 
   const id = root(b.id), one = b.i == null ? -1 : Number(b.i); if (!id) return { ok: false, error: 'bad id' };
   const bin = f => { if (f) try { DriveApp.getFileById(f.id).setTrashed(true); } catch (err) {} return null; };
   return { ok: true, l: kinds(change(id, l => { if (one >= 0) return l.map((f, i) => i === one ? bin(f) : f); l.forEach(bin); return []; })) };
+}
+
+/* ===================== DOCUMENTS FOR THE OWNERS =====================
+   VIP documents: every file in "8. VIP documents". Its name, up to 5 words, is what its picture says. The folder is closed, so the owners open them only here, with their private link.
+   Reports and Excel sheets: links to Google Drive. */
+const five = s => clean(s, 120).split(/\s+/).filter(String).slice(0, 5).join(' ').slice(0, 60);
+const sort = m => /spreadsheet|excel|csv/.test(m) ? 'Excel' : /presentation|powerpoint/.test(m) ? 'Slides' : /pdf$/.test(m) ? 'PDF' : /^image\//.test(m) ? 'Photo' : /^video\//.test(m) ? 'Video' : /document|word|^text\//.test(m) ? 'Word' : 'File';
+const native = m => /^application\/vnd\.google-apps\./.test(m);
+const ends = f => native(f.getMimeType()) ? '' : (f.getName().match(/\.[A-Za-z0-9]{1,5}$/) || [''])[0];
+function docs() {
+  return cached('docs', () => {
+    const vip = [], it = shelf(VIP).getFiles();
+    while (it.hasNext()) { const f = it.next(), n = f.getName(), e = ends(f); if (!f.isTrashed() && !/^Not sent /.test(n)) vip.push({ id: f.getId(), n: five(n.slice(0, n.length - e.length).replace(/_/g, ' ')) || 'Document', t: sort(f.getMimeType()), at: f.getDateCreated().getTime() }); }
+    return { ok: true, vip: vip.sort((a, b) => b.at - a.at), links: reports(), all: DriveApp.getFolderById(props().getProperty('ROOT')).getUrl() };
+  });
+}
+function reports() {                                         // the report folders, then every Sheet and Excel file in them. The closed folders are left out
+  const c = CacheService.getScriptCache(), hit = c.get('reports'); if (hit) return JSON.parse(hit);
+  const dirs = [], sheets = [], each = (it, fn) => { while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) fn(f); } }, skip = f => CLOSED.indexOf(f.getName()) >= 0;
+  const look = (d, deep) => { [MimeType.GOOGLE_SHEETS, MimeType.MICROSOFT_EXCEL, MimeType.MICROSOFT_EXCEL_LEGACY].forEach(m => each(d.getFilesByType(m), f => { if (f.getId() !== props().getProperty('HQ')) sheets.push({ n: f.getName().replace(/\.xlsx?$/i, ''), t: 'Excel', u: f.getUrl(), at: f.getLastUpdated().getTime() }); })); if (deep) each(d.getFolders(), f => { if (!skip(f)) look(f, deep - 1); }); };
+  const top = DriveApp.getFolderById(props().getProperty('ROOT')); look(top, 2);
+  each(top.getFolders(), f => { if (!skip(f) && !/Checklist Versions|Food Safety/.test(f.getName())) dirs.push({ k: f.getName(), n: f.getName().replace(/^\d+\.\s*/, ''), t: 'Folder', u: f.getUrl() }); });
+  const out = dirs.sort((a, b) => a.k < b.k ? -1 : 1).map(d => ({ n: d.n, t: d.t, u: d.u })).concat(sheets.sort((a, b) => b.at - a.at)).slice(0, 80);
+  const z = JSON.stringify(out); if (z.length < 95000) c.put('reports', z, 600); return out;
+}
+function vipFile(id) {                                       // only a file that is really in the VIP folder
+  if (!/^[\w-]{1,80}$/.test(id)) return null; let f; try { f = DriveApp.getFileById(id); } catch (err) { return null; }
+  if (f.isTrashed()) return null; const v = shelf(VIP).getId(), p = f.getParents(); while (p.hasNext()) if (p.next().getId() === v) return f; return null;
+}
+function ask(url, o) { return UrlFetchApp.fetch(/^https:/.test(url) ? url : GOOGLE + 'drive/v3/files/' + url, Object.assign({ muteHttpExceptions: true, headers: pass({}) }, o)); }
+function face(id) {                                          // the picture of its first page, made by Google Drive. A new file can need a minute
+  const f = vipFile(id); if (!f) return { ok: false, error: 'not found' };
+  const c = CacheService.getScriptCache(), key = 'face:' + id, hit = c.get(key); if (hit) return { ok: true, data: hit };
+  let b = null;
+  try { const u = JSON.parse(ask(id + '?fields=thumbnailLink').getContentText()).thumbnailLink || ''; if (/^https:\/\/[\w.-]+\.(googleusercontent|google)\.com\//.test(u)) { const r = ask(u.replace(/=s\d+$/, '=s480')); if (r.getResponseCode() === 200) b = r.getContent(); } } catch (err) { Logger.log('Picture: ' + err); }
+  if (!b) { const t = f.getThumbnail(); if (t) b = t.getBytes(); } if (!b) return { ok: false, error: 'none' };
+  const d = Utilities.base64Encode(b); if (d.length < 95000) c.put(key, d, 21600); return { ok: true, data: d };
+}
+function openDoc(b) {                                        // PDFs, photos and videos as they are, in parts. Word, Excel and Google files as a PDF
+  const f = vipFile(String(b.id || '')); if (!f) return { ok: false, error: 'not found' };
+  const id = f.getId(), m = f.getMimeType(), t = sort(m); if (/^(PDF|Photo|Video)$/.test(t)) return piece(id, Math.max(0, Math.floor(Number(b.from)) || 0));
+  let tmp = '';
+  try {
+    if (!native(m)) {
+      const r = ask(id + '/copy?fields=id', { method: 'post', contentType: 'application/json', payload: JSON.stringify({ name: 'Not sent ' + code(24), parents: [shelf(VIP).getId()], mimeType: 'application/vnd.google-apps.' + (t === 'Excel' ? 'spreadsheet' : t === 'Slides' ? 'presentation' : 'document') }) });
+      if (r.getResponseCode() !== 200) { Logger.log('Turn into PDF ' + r.getContentText().slice(0, 300)); return { ok: false, error: 'This kind of file cannot be shown here. Save it as a PDF first' }; } tmp = JSON.parse(r.getContentText()).id;
+    }
+    const r = ask((tmp || id) + '/export?mimeType=application%2Fpdf'); if (r.getResponseCode() !== 200) { Logger.log('PDF ' + r.getContentText().slice(0, 300)); return { ok: false, error: 'It did not open. Try again' }; }
+    const d = r.getContent(); return { ok: true, data: Utilities.base64Encode(d), mime: 'application/pdf', next: d.length, size: d.length };
+  } finally { if (tmp) try { DriveApp.getFileById(tmp).setTrashed(true); } catch (err) {} }
+}
+function keepDoc(b) {                                        // an upload gets its name: up to 5 words
+  const n = five(b.n), f = got([b.t]), e = /^[a-z0-9]{1,5}$/i.test(b.e || '') ? '.' + String(b.e).toLowerCase() : ''; if (!n) return { ok: false, error: 'Write what it is, in 1 to 5 words' };
+  const file = f && f.length ? vipFile(f[0].id) : null; if (!file) return { ok: false, error: 'This document did not arrive' };
+  file.setName(n + e); fresh(); return docs();
+}
+function nameDoc(b) { const f = vipFile(String(b.id || '')), n = five(b.n); if (!f) return { ok: false, error: 'not found' }; if (!n) return { ok: false, error: 'Write what it is, in 1 to 5 words' }; f.setName(n + ends(f)); fresh(); return docs(); }
+function binDoc(b) { const f = vipFile(String(b.id || '')); if (!f) return { ok: false, error: 'not found' }; f.setTrashed(true); fresh(); return docs(); }
+/* Runs every night, and by hand when you like: keeps the three folders closed, keeps the vendor messages Sheet in a closed one, and puts a copy of each new daily PDF with the other reports. */
+function documents() {
+  CLOSED.forEach(n => Logger.log(n + ': ' + (close(shelf(n)) ? 'closed' : 'STILL OPEN')));
+  const hq = DriveApp.getFileById(mine('Messages').getParent().getId()), to = shelf(MEDIA), p = hq.getParents(); if (!p.hasNext() || p.next().getId() !== to.getId()) { hq.moveTo(to); Logger.log('Kingston Headquarters Sheet is now in ' + MEDIA); }
+  Logger.log('Daily PDFs copied: ' + gather()); CacheService.getScriptCache().remove('reports'); fresh();
+  const d = docs(); Logger.log('VIP documents: ' + d.vip.length + '. Links: ' + d.links.map(l => l.n + ' (' + l.t + ')').join(', '));
+}
+function gather() {                                          // since 31 Dec 2026 the checklist files its PDFs in a folder with an older name. Nothing is moved or deleted there
+  const top = DriveApp.getFolderById(props().getProperty('ROOT')).getFoldersByName(PDFS[0]), from = DriveApp.getFoldersByName(PDFS[1]); let n = 0; if (!top.hasNext()) return 0; const to = top.next();
+  while (from.hasNext()) { const m = from.next().getFolders(); while (m.hasNext()) {
+    const src = m.next(), it = src.getFiles(), has = to.getFoldersByName(src.getName()), dst = has.hasNext() ? has.next() : to.createFolder(src.getName()), at = {}, old = dst.getFiles();
+    while (old.hasNext()) { const f = old.next(); at[f.getName()] = f.getLastUpdated().getTime(); }
+    while (it.hasNext()) { const f = it.next(), name = f.getName(), t = f.getLastUpdated(); if (f.isTrashed() || !/\.pdf$/i.test(name)) continue;
+      const save = !(name in at) ? name : t.getTime() > at[name] ? name.replace(/\.pdf$/i, ' filed again ' + Utilities.formatDate(t, TZ, 'dd-MM-yyyy HHmm') + '.pdf') : ''; if (save && !(save in at)) { f.makeCopy(save, dst); at[save] = Date.now(); n++; } } } }
+  return n;
 }
 
 /* Run this by hand to see whether uploads work. It sends a small test file to Drive in two parts, reads it back and bins it. */
@@ -459,8 +544,9 @@ function nightly() {
   go('Cleaning reports', cleaningSheet);
   go('Unsent files', () => {                                 // a photo or video that was added but never sent goes to the bin after a day
     const old = new Date(Date.now() - 864e5);
-    [MEDIA, UPDATES].forEach(name => { const top = DriveApp.getFolderById(props().getProperty('ROOT')).getFoldersByName(name); while (top.hasNext()) { const it = top.next().getFiles(); while (it.hasNext()) { const f = it.next(); if (/^Not sent [0-9a-f]{24}$/.test(f.getName()) && f.getDateCreated() < old) f.setTrashed(true); } } });
+    CLOSED.forEach(name => { const top = DriveApp.getFolderById(props().getProperty('ROOT')).getFoldersByName(name); while (top.hasNext()) { const it = top.next().getFiles(); while (it.hasNext()) { const f = it.next(); if (/^Not sent [0-9a-f]{24}$/.test(f.getName()) && f.getDateCreated() < old) f.setTrashed(true); } } });
   });
+  go('Documents', documents);
   go('Food safety folder', () => {
     [DriveApp.getFolderById(props().getProperty('ROOT')).getFoldersByName('2. Monthly Food Safety Reports'), DriveApp.getFoldersByName('Terminal Kingston Food Safety Reports')].forEach(it => { while (it.hasNext()) { const f = it.next(); if (!f.isTrashed() && !f.getFiles().hasNext() && !f.getFolders().hasNext()) f.setTrashed(true); } });   // only when it is empty
   });

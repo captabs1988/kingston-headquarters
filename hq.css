@@ -44,5 +44,7 @@ textarea.in{min-height:150px;resize:vertical;line-height:1.45}
 .rep>div{grid-column:1/-1}.rep details{margin-top:8px}.rep summary{cursor:pointer;min-height:36px;padding:6px 0;font-weight:700}.rep ul{margin:4px 0;padding-left:20px}.rep .btn{margin:10px 0 0}
 .pics [data-film]{display:grid;place-content:center;justify-items:center;gap:2px;background:var(--bar);color:#fff}.pics [data-film] svg{width:30px;height:30px;fill:currentColor}
 .film{color:#fff;align-content:center;gap:16px}.film video{max-width:100%;max-height:78dvh;border-radius:8px;background:#000}.film p{margin:0;font-weight:700}.shut{min-height:54px;padding:0 32px;border:0;border-radius:14px;background:#fff;color:#08211d;font-weight:700}
+/* the owners' two pages */
+.swap{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:680px;margin:12px auto 0}.swap a{display:grid;place-items:center;min-height:50px;border-radius:14px;background:#ffffff14;color:#cfe0d9;font:600 21px/1 'Barlow Condensed',sans-serif;text-decoration:none}.swap a[aria-current]{background:#fff;color:#08211d}
 /* opened from the Home Screen icon: iOS blurs the first lines under the clock, so the title starts lower */
 .from-icon{background:var(--bar)}.from-icon body{min-height:100dvh}.from-icon header{padding-top:calc(36px + env(safe-area-inset-top))}
