@@ -91,16 +91,18 @@ function doPost(e) {
     switch (b.a) {
       case 'hello': return json({ ok: true, role: r, venue: VENUE, stalls: STALLS, voice: staff && !!props().getProperty('OPENAI_KEY') });
       case 'feed': return json(owner ? feed(b.days) : cleaningOnly(b.days));
-      case 'img': return json(img(String(b.id || ''), owner));
+      case 'img': return json(img(String(b.id || ''), owner, staff));
       case 'say': return json(say(b, r));
       case 'music': return json({ ok: true, list: music() });
-      case 'inout': return json(inout(b, r));
-      case 'mine': return json({ ok: true, now: here().filter(x => x.n === clean(b.n, 60))[0] || null });
     }
     if (owner && b.a === 'pdf') return json(pdf(String(b.date || '')));
+    if (owner && b.a === 'vid') return json(vid(b, staff));
+    if (r !== 'owner' && b.a === 'up0') return json(up0(b));
+    if (r !== 'owner' && b.a === 'up') return json(up(b));
     if (staff) switch (b.a) {
       case 'inbox': return json({ ok: true, list: messages().filter(m => m.status !== 'DONE' || m.date >= day(-14)).slice(0, 60) });
       case 'mark': return json(mark(String(b.id || ''), String(b.to || '')));
+      case 'inout': return json(inout(b));
       case 'people': return json({ ok: true, list: here(), names: names() });
       case 'setmusic': return json(setMusic(b.list));
       case 'links': return json({ ok: true, links: links() });
@@ -129,7 +131,7 @@ function feed(days) {
     part('Faults', () => faults(from, add));
     part('Cleaning', () => cleaning(from, add, false));
     part('Arrivals', () => table('People').forEach(r => { if (r[0] >= from) add({ d: r[0], t: r[1], k: 'people', g: r[3], x: r[2] + (r[4] === 'IN' ? ' arrived' : ' left') }); }));
-    part('Vendors', () => messages().forEach(m => { if (m.sentDate && m.sentDate >= from) add({ d: m.sentDate, t: m.sentTime, k: 'vendor', g: m.kind + (m.tag ? ', ' + m.tag : ''), x: m.text, w: m.name || 'No name given' }); }));
+    part('Vendors', () => messages().forEach(m => { if (m.sentDate && m.sentDate >= from) add({ d: m.sentDate, t: m.sentTime, k: 'vendor', g: m.kind + (m.tag ? ', ' + m.tag : ''), x: m.text, w: m.name || 'No name given', p: refs(m, 'p'), v: refs(m, 'v') }); }));
     out.sort((a, b) => a.d + a.t < b.d + b.t ? 1 : -1);
     return { ok: true, from: from, today: day(0), at: Date.now(), items: out, reports: reports, bad: bad };
   });
@@ -244,9 +246,10 @@ function spots(names, inside) {
   const out = [], each = (it, fn) => { while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) fn(f); } }, look = top => each(top.getFoldersByName(inside), f => out.push(f));
   each(DriveApp.getFolderById(props().getProperty('ROOT')).getFoldersByName(names[0]), look); each(DriveApp.getFoldersByName(names[1]), look); return out;
 }
-function img(id, owner) {
-  let file = null, m;
-  if (PHOTO.test(id)) {
+function img(id, owner, staff) {
+  let file = null, m; const v = owner ? media(id, staff) : null;
+  if (v && v.k === 'p') file = DriveApp.getFileById(v.id);
+  else if (PHOTO.test(id)) {
     const dir = sub('5. Cleaning', 'Cleaning photos'), end = ' ' + id.slice(11) + '.jpg', it = dir.searchFiles("title contains '" + id.slice(0, 10) + "'");
     while (it.hasNext() && !file) { const f = it.next(); if (f.getName().slice(-end.length) === end) file = f; }
   } else if (owner && (m = id.match(/^k\|(\d{4}-\d\d-\d\d)\|([\w-]{1,40})$/))) {
@@ -271,17 +274,19 @@ function check() {
 }
 
 /* ===================== VENDORS ===================== */
-const HEAD = { Messages: ['ID', 'Date', 'Time', 'Type', 'About', 'Message', 'Name', 'Status', 'Sent to owners on', 'at'], People: ['Date', 'Time', 'Name', 'Who', 'What', 'Logged by'] };
+const HEAD = { Messages: ['ID', 'Date', 'Time', 'Type', 'About', 'Message', 'Name', 'Status', 'Sent to owners on', 'at', 'Photos and videos'], People: ['Date', 'Time', 'Name', 'Who', 'What', 'Logged by'] };
 function say(b, r) {
   const text = clean(b.text, 1500), kind = KINDS.indexOf(b.kind) >= 0 ? b.kind : KINDS[2], tag = clean(b.tag, 30), name = clean(b.name, 60);
   if (!text) return { ok: false, error: 'Write your message first' };
+  const files = got(b.files); if (!files) return { ok: false, error: 'A photo or video did not arrive. Remove it and add it again' };
   if (!allow('say', 40)) return { ok: false, error: 'Too many messages right now. Try again in an hour' };
   const now = new Date(), id = 'V' + Utilities.formatDate(now, TZ, 'yyMMddHHmmss') + code(2);
-  write('Messages', [id, day(0, now), hm(now), kind, tag, text, name, 'NEW', '', '']);
-  try { MailApp.sendEmail(me(), 'Vendor ' + kind.toLowerCase() + (tag ? ': ' + tag : ''), (name || 'No name given') + ' at ' + hm(now) + '\n\n' + text + '\n\nOnly you can see this. To send it to the owners, open Kingston HQ > Owners > Vendors.'); } catch (err) {}
+  write('Messages', [id, day(0, now), hm(now), kind, tag, text, name, 'NEW', '', '', files.map(f => (f.k === 'v' ? 'Video ' : 'Photo ') + 'https://drive.google.com/file/d/' + f.id + '/view').join('\n')]);
+  files.forEach((f, i) => { try { DriveApp.getFileById(f.id).setName(id + ' ' + (i + 1) + (f.k === 'v' ? /quicktime/.test(f.mime) ? '.mov' : '.mp4' : '.jpg')); } catch (err) {} });
+  try { MailApp.sendEmail(me(), 'Vendor ' + kind.toLowerCase() + (tag ? ': ' + tag : ''), (name || 'No name given') + ' at ' + hm(now) + '\n\n' + text + (files.length ? '\n\nWith ' + files.length + (files.length > 1 ? ' photos or videos.' : files[0].k === 'v' ? ' video.' : ' photo.') : '') + '\n\nOnly you can see this. To send it to the owners, open Kingston HQ > Owners > Vendors.'); } catch (err) {}
   return { ok: true };
 }
-function messages() { return table('Messages').map(r => ({ id: r[0], date: r[1], time: r[2], kind: r[3], tag: r[4], text: r[5], name: r[6], status: r[7], sentDate: r[8], sentTime: r[9] })).reverse(); }
+function messages() { return table('Messages').map(r => ({ id: r[0], date: r[1], time: r[2], kind: r[3], tag: r[4], text: r[5], name: r[6], status: r[7], sentDate: r[8], sentTime: r[9], f: shots(r[10]).map(f => f.k) })).reverse(); }
 function mark(id, to) {
   if (['NEW', 'SENT', 'DONE'].indexOf(to) < 0) return { ok: false, error: 'bad state' };
   return lock(() => {
@@ -295,22 +300,85 @@ function mark(id, to) {
   });
 }
 
-/* ===================== ARRIVED / LEFT ===================== */
-function inout(b, r) {
-  const n = clean(b.n, 60), who = r === 'vendor' || b.g === 'Vendor' ? 'Vendor' : 'Staff', what = b.w === 'OUT' ? 'OUT' : 'IN', now = new Date();
+/* ===================== PHOTOS AND VIDEOS WITH A VENDOR'S MESSAGE =====================
+   They arrive in parts of 3 MB and go straight into the folder "6. Vendor messages". The owners can open them only after you send them the message. */
+const MEDIA = '6. Vendor messages', PART = 3145728, MAX = 104857600, GOOGLE = 'https://www.googleapis.com/';
+function pass(more) { return Object.assign({ Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, more); }
+function shelf() {
+  return lock(() => { const root = DriveApp.getFolderById(props().getProperty('ROOT')), it = root.getFoldersByName(MEDIA); while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) return f; } return root.createFolder(MEDIA); });
+}
+function up0(b) {                                            // start: what is coming and how big
+  const mime = String(b.mime || '').split(';')[0], size = Math.floor(Number(b.size)) || 0;
+  if (!/^(image\/jpeg|video\/[\w.+-]{1,40})$/.test(mime)) return { ok: false, error: 'Only photos and videos can be added' };
+  if (size < 1 || size > MAX) return { ok: false, error: 'That is too big. The most is 100 MB' };
+  if (!allow('up', 80)) return { ok: false, error: 'Too many photos and videos right now. Try again in an hour' };
+  const t = code(24), r = UrlFetchApp.fetch(GOOGLE + 'upload/drive/v3/files?uploadType=resumable&fields=id', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: pass({ 'X-Upload-Content-Type': mime, 'X-Upload-Content-Length': String(size) }),
+    payload: JSON.stringify({ name: 'Not sent ' + t, mimeType: mime, parents: [shelf().getId()] }) }), url = headOf(r, 'location');
+  if (r.getResponseCode() !== 200 || !url) { Logger.log('Upload start ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 300)); return { ok: false, error: 'Google Drive did not open. Try again' }; }
+  hold(t, { url: url, mime: mime, size: size, got: 0 }); return { ok: true, t: t, part: PART };
+}
+function up(b) {                                             // one part. The answer says where the next one starts, so a lost answer does no harm
+  const t = hex(b.t), j = held(t); if (!j) return { ok: false, error: 'This upload was stopped. Remove it and add it again' };
+  if (j.id) return { ok: true, next: j.size, done: true };
+  const from = Number(b.from); if (from !== j.got) return { ok: true, next: j.got, done: false };
+  const d = Utilities.base64Decode(String(b.data || '')), end = from + d.length;
+  if (!d.length || end > j.size || (end < j.size && d.length % 262144)) return { ok: false, error: 'bad part' };
+  const put = (range, body) => UrlFetchApp.fetch(j.url, { method: 'put', contentType: j.mime, payload: body, followRedirects: false, muteHttpExceptions: true, headers: { 'Content-Range': range } });
+  const is = x => [200, 201, 308].indexOf(x.getResponseCode()) >= 0;
+  let r = put('bytes ' + from + '-' + (end - 1) + '/' + j.size, d); if (!is(r)) r = put('bytes */' + j.size, '');
+  if (!is(r)) { Logger.log('Upload part ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 300)); return { ok: false, error: 'Google Drive is busy. Try again' }; }
+  if (r.getResponseCode() === 308) { const m = headOf(r, 'range').match(/-(\d+)$/); j.got = m ? Number(m[1]) + 1 : 0; }
+  else { j.id = JSON.parse(r.getContentText()).id; j.got = j.size; }
+  hold(t, j); return { ok: true, next: j.got, done: !!j.id };
+}
+function headOf(r, name) { const h = r.getAllHeaders(), k = Object.keys(h).filter(x => x.toLowerCase() === name)[0]; return k ? String(h[k]) : ''; }
+function hex(t) { return String(t || '').replace(/[^0-9a-f]/g, '').slice(0, 24); }
+function hold(t, j) { CacheService.getScriptCache().put('up:' + t, JSON.stringify(j), 21600); }
+function held(t) { return t.length === 24 ? JSON.parse(CacheService.getScriptCache().get('up:' + t) || 'null') : null; }
+function got(list) {                                         // the finished uploads of one message, or null when one is missing
+  const l = (Array.isArray(list) ? list : []).slice(0, 4).map(t => held(hex(t))); if (l.some(j => !j || !j.id)) return null;
+  return l.map(j => ({ id: j.id, mime: j.mime, k: /^video/.test(j.mime) ? 'v' : 'p' }));
+}
+function shots(s) { return String(s || '').split('\n').map(x => x.match(/^(Photo|Video) \S+\/d\/([\w-]+)\//)).filter(Boolean).map(m => ({ k: m[1] === 'Video' ? 'v' : 'p', id: m[2] })); }
+function refs(m, k) { return m.f.map((x, i) => x === k ? 'v|' + m.id + '|' + i : '').filter(String); }
+function media(ref, staff) {                                 // v|message|number. Owners: only when the message was sent to them
+  const m = String(ref || '').match(/^v\|(V[0-9a-f]{8,30})\|([0-3])$/); if (!m) return null;
+  const r = table('Messages').filter(x => x[0] === m[1])[0]; return r && (staff || r[8]) ? shots(r[10])[Number(m[2])] || null : null;
+}
+function vid(b, staff) {                                     // a video goes back in parts too, so the Drive folder can stay private
+  const f = media(b.id, staff); if (!f || f.k !== 'v') return { ok: false, error: 'not found' };
+  return piece(f.id, Math.max(0, Math.floor(Number(b.from)) || 0));
+}
+function piece(id, from) {
+  const r = UrlFetchApp.fetch(GOOGLE + 'drive/v3/files/' + id + '?alt=media', { muteHttpExceptions: true, headers: pass({ Range: 'bytes=' + from + '-' + (from + PART - 1) }) }), n = r.getResponseCode();
+  if (n !== 200 && n !== 206) { Logger.log('Video ' + n + ' ' + r.getContentText().slice(0, 300)); return { ok: false, error: 'The video did not open. Try again' }; }
+  const d = r.getContent(), all = headOf(r, 'content-range').match(/\/(\d+)$/);
+  return { ok: true, data: Utilities.base64Encode(d), mime: headOf(r, 'content-type').split(';')[0], next: from + d.length, size: all ? Number(all[1]) : d.length };
+}
+/* Run this by hand to see whether uploads work. It sends a small test file to Drive in two parts, reads it back and bins it. */
+function checkUpload() {
+  const size = PART + 1000, s = up0({ mime: 'video/mp4', size: size }); if (!s.ok) return Logger.log('Start: ' + s.error); let from = 0;
+  while (from < size) { const r = up({ t: s.t, from: from, data: Utilities.base64Encode(Utilities.newBlob(new Array(Math.min(PART, size - from) + 1).join('k')).getBytes()) }); Logger.log('Part from ' + from + ': ' + JSON.stringify(r)); if (!r.ok || r.next <= from) return; from = r.next; }
+  const id = held(s.t).id, a = piece(id, 0), z = a.ok ? piece(id, a.next) : a; Logger.log('Read back: ' + (z.ok && z.next === size && z.size === size ? 'all ' + size + ' bytes' : 'NOT complete ' + JSON.stringify([a.next, a.size, z.next, z.size, z.error])));
+  const f = DriveApp.getFileById(id); Logger.log('Kept in: ' + f.getParents().next().getName()); f.setTrashed(true); Logger.log('Test file binned');
+}
+
+/* ===================== ARRIVED / LEFT: site staff only ===================== */
+function inout(b) {
+  const n = clean(b.n, 60), what = b.w === 'OUT' ? 'OUT' : 'IN', now = new Date();
   if (!n) return { ok: false, error: 'Choose or type a name' };
-  if (r === 'owner') return { ok: false, error: 'not allowed' };
   const is = here().filter(x => x.n === n)[0]; if (is && is.w === what) return { ok: true, now: is };       // tapped twice
   if (!allow('inout', 200)) return { ok: false, error: 'Too many taps right now. Try again later' };
-  write('People', [day(0, now), hm(now), n, who, what, r === 'vendor' ? 'Vendor page' : 'Staff page']);
-  return { ok: true, now: { n: n, g: who, w: what, t: hm(now) } };
+  write('People', [day(0, now), hm(now), n, 'Staff', what, 'Staff page']);
+  return { ok: true, now: { n: n, g: 'Staff', w: what, t: hm(now) } };
 }
 function here() {                                           // today's last tap for each name. A day ends at 04:00
   const now = new Date(), d = day(0, now), early = hm(now) < '04:00', y = plus(d, -1), m = {};
-  table('People').slice(-600).forEach(r => { if (early ? (r[0] === d || (r[0] === y && r[1] >= '04:00')) : (r[0] === d && r[1] >= '04:00')) m[r[2]] = { n: r[2], g: r[3], w: r[4], t: r[1] }; });
+  staffRows().forEach(r => { if (early ? (r[0] === d || (r[0] === y && r[1] >= '04:00')) : (r[0] === d && r[1] >= '04:00')) m[r[2]] = { n: r[2], g: r[3], w: r[4], t: r[1] }; });
   return Object.keys(m).map(k => m[k]);
 }
-function names() { const m = {}; STALLS.forEach(n => { m[n] = 'Vendor'; }); table('People').slice(-600).forEach(r => { m[r[2]] = r[3]; }); return Object.keys(m).sort().map(n => ({ n: n, g: m[n] })); }
+function names() { const m = {}; staffRows().forEach(r => { m[r[2]] = 1; }); return Object.keys(m).sort().map(n => ({ n: n, g: 'Staff' })); }
+function staffRows() { return table('People').slice(-600).filter(r => r[3] !== 'Vendor'); }
 
 /* ===================== MUSIC: links or embed codes you add yourself ===================== */
 function music() { try { return JSON.parse(props().getProperty('MUSIC') || '[]'); } catch (err) { return []; } }
@@ -342,6 +410,10 @@ function voice(b) {
 function nightly() {
   const go = (name, fn) => { try { fn(); } catch (err) { Logger.log(name + ': ' + err); } };
   go('Cleaning reports', cleaningSheet);
+  go('Vendor files', () => {                                 // a photo or video that was added but never sent goes to the bin after a day
+    const top = DriveApp.getFolderById(props().getProperty('ROOT')).getFoldersByName(MEDIA), old = new Date(Date.now() - 864e5);
+    while (top.hasNext()) { const it = top.next().getFiles(); while (it.hasNext()) { const f = it.next(); if (/^Not sent [0-9a-f]{24}$/.test(f.getName()) && f.getDateCreated() < old) f.setTrashed(true); } }
+  });
   go('Food safety folder', () => {
     [DriveApp.getFolderById(props().getProperty('ROOT')).getFoldersByName('2. Monthly Food Safety Reports'), DriveApp.getFoldersByName('Terminal Kingston Food Safety Reports')].forEach(it => { while (it.hasNext()) { const f = it.next(); if (!f.isTrashed() && !f.getFiles().hasNext() && !f.getFolders().hasNext()) f.setTrashed(true); } });   // only when it is empty
   });
@@ -383,12 +455,13 @@ function own(key, name, folder) {                           // a Sheet this scri
 }
 function mine(name) {
   const ss = own('HQ', 'Kingston Headquarters'); let sh = ss.getSheetByName(name);
-  if (!sh) { sh = ss.insertSheet(name); sh.getRange(1, 1, 1, HEAD[name].length).setValues([HEAD[name]]).setFontWeight('bold').setBackground('#1F3D33').setFontColor('#ffffff'); sh.getRange('A:J').setNumberFormat('@'); sh.setFrozenRows(1);
+  if (!sh) { sh = ss.insertSheet(name); sh.getRange(1, 1, 1, HEAD[name].length).setValues([HEAD[name]]).setFontWeight('bold').setBackground('#1F3D33').setFontColor('#ffffff'); sh.getRange('A:K').setNumberFormat('@'); sh.setFrozenRows(1);
     const first = ss.getSheetByName('Sheet1'); if (first) ss.deleteSheet(first); }
   return sh;
 }
 function table(name) { const sh = mine(name), n = sh.getLastRow() - 1; return n > 0 ? sh.getRange(2, 1, n, HEAD[name].length).getDisplayValues().filter(r => r[0]) : []; }
-function write(name, row) { lock(() => { const sh = mine(name); room(sh, sh.getLastRow() + 1); sh.getRange(sh.getLastRow() + 1, 1, 1, row.length).setNumberFormat('@').setValues([row.map(cell)]); }); fresh(); }
+function write(name, row) { lock(() => { const sh = mine(name); room(sh, sh.getLastRow() + 1); if (sh.getLastColumn() < HEAD[name].length) sh.getRange(1, 1, 1, HEAD[name].length).setValues([HEAD[name]]).setFontWeight('bold').setBackground('#1F3D33').setFontColor('#ffffff');
+  sh.getRange(sh.getLastRow() + 1, 1, 1, row.length).setNumberFormat('@').setValues([row.map(cell)]); }); fresh(); }
 function room(sh, n) { const max = sh.getMaxRows(); if (max < n) sh.insertRowsAfter(max, n - max + 200); }
 function sub() {                                            // a folder inside the Kingston folder
   let f = DriveApp.getFolderById(props().getProperty('ROOT'));

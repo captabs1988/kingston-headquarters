@@ -22,10 +22,10 @@
 const { esc } = HQ, main = document.getElementById('main'); let L = [], N = [];
 const row = (x, i) => `<div class="p ${i ? 'in' : ''}"><div><b>${esc(x.n)}</b><span>${x.t ? (i ? 'Arrived ' : 'Left ') + esc(x.t) : 'Not in yet'}</span></div><button class="btn ${i ? '' : 'pri'}" data-n="${esc(x.n)}" data-g="${esc(x.g)}" data-w="${i ? 'OUT' : 'IN'}">${i ? 'Left' : 'Arrived'}</button></div>`;
 function draw() {
-  const now = L.filter(x => x.w === 'IN'), rest = N.filter(n => !now.some(x => x.n === n.n)).map(n => L.find(x => x.n === n.n) || n), by = g => rest.filter(x => x.g === g).map(x => row(x, false)).join('');
+  const now = L.filter(x => x.w === 'IN'), rest = N.filter(n => !now.some(x => x.n === n.n)).map(n => L.find(x => x.n === n.n) || n).map(x => row(x, false)).join('');
   main.innerHTML = `<h2 class="day" style="margin-top:6px">Here now<small>${now.length}</small></h2>${now.length ? `<div class="log">${now.map(x => row(x, true)).join('')}</div>` : '<p class="card">Nobody logged in yet today.</p>'}
-  ${by('Staff') ? `<h2 class="day">Staff</h2><div class="log">${by('Staff')}</div>` : ''}<h2 class="day">Vendors</h2><div class="log">${by('Vendor')}</div>
-  <h2 class="day">Someone new</h2><input class="in" id="new" maxlength="40" placeholder="Name" aria-label="Name" autocomplete="off"><div class="two"><button class="btn pri" data-add="Staff">Staff arrived</button><button class="btn pri" data-add="Vendor">Vendor arrived</button></div>`;
+  ${rest ? `<h2 class="day">Site staff</h2><div class="log">${rest}</div>` : ''}
+  <h2 class="day">Someone new</h2><input class="in" id="new" maxlength="40" placeholder="Name" aria-label="Name" autocomplete="off"><button class="btn pri" data-add="Staff">Arrived</button>`;
 }
 async function load() {
   if (!HQ.key('staff')) { HQ.office(main, load); return; }

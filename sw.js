@@ -1,5 +1,5 @@
 // Lets Headquarters open with no WiFi. It always asks for the newest version first and uses the saved copy only if that fails or takes over 4 seconds.
-const CACHE = "kingston-hq-v3", FILES = ["./", "index.html", "hq.js", "hq.css", "owners/", "vendors/", "here/", "icon.png", "barlow-condensed-latin-600-normal.woff2", "barlow-condensed-latin-700-normal.woff2"];
+const CACHE = "kingston-hq-v4", FILES = ["./", "index.html", "hq.js", "hq.css", "owners/", "vendors/", "here/", "icon.png", "barlow-condensed-latin-600-normal.woff2", "barlow-condensed-latin-700-normal.woff2"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("kingston-hq-") && k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener("fetch", e => {

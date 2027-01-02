@@ -42,3 +42,7 @@ textarea.in{min-height:150px;resize:vertical;line-height:1.45}
 .big{position:fixed;inset:0;border:0;background:#000d;display:grid;place-items:center;padding:12px;z-index:10}.big img{max-width:100%;max-height:92dvh;border-radius:8px}
 .rep{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;align-items:center}.rep strong{font:700 46px/1 'Barlow Condensed',sans-serif;grid-row:span 2}.rep h3{font-size:21px}.rep p{margin:0;color:var(--mute);font-size:16px}
 .rep>div{grid-column:1/-1}.rep details{margin-top:8px}.rep summary{cursor:pointer;min-height:36px;padding:6px 0;font-weight:700}.rep ul{margin:4px 0;padding-left:20px}.rep .btn{margin:10px 0 0}
+.pics [data-film]{display:grid;place-content:center;justify-items:center;gap:2px;background:var(--bar);color:#fff}.pics [data-film] svg{width:30px;height:30px;fill:currentColor}
+.film{color:#fff;align-content:center;gap:16px}.film video{max-width:100%;max-height:78dvh;border-radius:8px;background:#000}.film p{margin:0;font-weight:700}.shut{min-height:54px;padding:0 32px;border:0;border-radius:14px;background:#fff;color:#08211d;font-weight:700}
+/* opened from the Home Screen icon: iOS blurs the first lines under the clock, so the title starts lower */
+.from-icon{background:var(--bar)}.from-icon body{min-height:100dvh}.from-icon header{padding-top:calc(36px + env(safe-area-inset-top))}

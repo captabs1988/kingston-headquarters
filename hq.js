@@ -19,7 +19,7 @@ const HQ = (() => {
   /* who: the codes this page may use, best first */
   async function call(who, a, more) {
     const k = [].concat(who).map(key).find(Boolean); if (!k) throw Error('join');
-    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 60000);
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), /^(up|vid)$/.test(a) ? 120000 : 60000);
     let j; try { j = await (await fetch(k.u, { method: 'POST', body: JSON.stringify({ ...more, a, c: k.c }), signal: stop.signal })).json(); } catch (e) { throw Error(navigator.onLine === false ? 'No internet' : 'Google did not answer. Try again'); } finally { clearTimeout(t); }
     if (!j.ok) throw Error(j.error === 'code' ? 'join' : j.error || 'Something went wrong'); return j;
   }
@@ -45,10 +45,29 @@ const HQ = (() => {
   const load = (who, id) => seen[id] = seen[id] || new Promise((ok, no) => { wait.push(async () => { try { ok('data:image/jpeg;base64,' + (await call(who, 'img', { id })).data); } catch (e) { delete seen[id]; no(e); } }); next(); });
   function next() { if (busy > 1 || !wait.length) return; busy++; wait.shift()().finally(() => { busy--; next(); }); }
   function photos(box, who) {
+    viewer = who;
     const io = new IntersectionObserver(l => l.forEach(x => { if (!x.isIntersecting) return; io.unobserve(x.target); const b = x.target; load(who, b.dataset.p).then(u => { b.innerHTML = '<img alt="Photo">'; b.firstChild.src = u; }, () => { b.textContent = 'No photo'; }); }), { rootMargin: '200px' });
     box.querySelectorAll('[data-p]').forEach(b => io.observe(b));
   }
+  /* photos and videos under one entry */
+  const pics = x => { const p = x.p || [], v = x.v || []; return p.length + v.length ? `<div class="pics">${p.map(i => `<button data-p="${esc(i)}" aria-label="Open photo">Photo</button>`).join('')}${v.map(i => `<button data-film="${esc(i)}" aria-label="Play video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>Video</button>`).join('')}</div>` : ''; };
+  /* a video comes through the script in parts, then plays. The last one is kept, so playing it again is quick */
+  let viewer = [], film = {};
+  async function play(id) {
+    const box = document.createElement('div'); box.className = 'big film'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Video');
+    box.innerHTML = '<p role="status">Loading video</p><button class="shut" aria-label="Close video">Close</button>'; document.body.append(box); let open = true;
+    const shut = () => { open = false; box.remove(); }, tell = t => { const p = box.querySelector('p'); if (p) p.textContent = t; }; box.querySelector('.shut').onclick = shut; box.querySelector('.shut').focus();
+    try {
+      if (film.id !== id) { const parts = []; let from = 0, size = 1, mime = '', miss = 0;
+        while (from < size) { if (!open) return;
+          try { const r = await call(viewer, 'vid', { id, from }); if (!r.data || r.next <= from) throw Error('The video did not open. Try again'); parts.push(Uint8Array.from(atob(r.data), c => c.charCodeAt(0))); from = r.next; size = r.size; mime = r.mime; miss = 0; tell('Loading video, ' + Math.round(from / size * 100) + '%'); }
+          catch (e) { if (e.message === 'join' || e.message === 'not found' || ++miss > 2) throw e; await new Promise(k => setTimeout(k, 1200 * miss)); } }
+        if (film.url) URL.revokeObjectURL(film.url); film = { id, url: URL.createObjectURL(new Blob(parts, { type: /quicktime|octet/.test(mime) ? 'video/mp4' : mime })) }; }
+      if (!open) return; const v = document.createElement('video'); v.controls = true; v.autoplay = true; v.playsInline = true; v.onerror = () => { v.remove(); box.prepend(Object.assign(document.createElement('p'), { textContent: 'This phone cannot play this video.' })); }; v.src = film.url; box.querySelector('p').replaceWith(v);
+    } catch (e) { tell(e.message === 'not found' ? 'This video is not here any more.' : e.message); }
+  }
   document.addEventListener('click', e => {
+    const f = e.target.closest('[data-film]'); if (f) return play(f.dataset.film);
     const b = e.target.closest('[data-p]'), i = b && b.querySelector('img'); if (!i) return;
     const v = document.createElement('button'); v.className = 'big'; v.setAttribute('aria-label', 'Close photo'); v.innerHTML = '<img alt="Photo">'; v.firstChild.src = i.src; v.onclick = () => v.remove(); document.body.append(v); v.focus();
   });
@@ -65,15 +84,15 @@ const HQ = (() => {
     return out.map(l => { const x = l[0], t = (x.t || '').slice(0, 5), who = x.w ? ' by ' + esc(x.w) : '', head = esc(x.g) + (x.w ? ', ' + esc(x.w) : '');
       if (l.length > 2) { const word = x.k === 'edit' ? 'changes' : /^clean/.test(x.k) ? 'things cleaned' : 'steps done', first = (l[l.length - 1].t || '').slice(0, 5);
         return `<div class="ev"><time>${t}</time><div><b>${head}</b><details><summary>${l.length} ${word}${first !== t ? ', ' + first + ' to ' + t : ''}</summary><ul>${[...l].reverse().map(y => `<li>${(y.t || '').slice(0, 5)} ${line(y)}</li>`).join('')}</ul></details></div></div>`; }
-      return l.map(y => `<div class="ev ${y.k === 'brief' ? 'brief' : ''}"><time>${esc((y.t || '').slice(0, 5)) || '–'}</time><div><b>${y.k === 'brief' ? 'Briefing, ' : ''}${head.startsWith(esc(y.g)) ? head : esc(y.g) + (who ? ', ' + esc(y.w) : '')}</b><p class="${y.s === 'bad' ? 'bad' : ''}">${line(y)} ${STATE[y.s] || ''}</p>${(y.p || []).length ? `<div class="pics">${y.p.map(p => `<button data-p="${esc(p)}" aria-label="Open photo">Photo</button>`).join('')}</div>` : ''}</div></div>`).join('');
+      return l.map(y => `<div class="ev ${y.k === 'brief' ? 'brief' : ''}"><time>${esc((y.t || '').slice(0, 5)) || '–'}</time><div><b>${y.k === 'brief' ? 'Briefing, ' : ''}${head.startsWith(esc(y.g)) ? head : esc(y.g) + (who ? ', ' + esc(y.w) : '')}</b><p class="${y.s === 'bad' ? 'bad' : ''}">${line(y)} ${STATE[y.s] || ''}</p>${pics(y)}</div></div>`).join('');
     }).join('');
   }
   const mins = x => { const t = (x.t || '00:00').split(':'); return t[0] * 60 + +t[1]; };
   /* inside Headquarters the page is a tab, so its own top bar is hidden */
-  const inside = window.parent !== window; if (inside) document.documentElement.classList.add('in-hq');
+  const inside = window.parent !== window; if (inside) document.documentElement.classList.add('in-hq'); else if (navigator.standalone) document.documentElement.classList.add('from-icon');
   const home = () => { try { localStorage.removeItem('hq.door'); } catch (e) {} location.href = '../'; };
   const HOME = '<button class="home" aria-label="Change door" id="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></button>';
   /* arriving with a private link: keep it, then take it out of the address bar */
   function arrive(door) { const r = join(location.hash); if (r) { history.replaceState(null, '', location.pathname + location.search); } if (!inside && r === door) put('hq.door', door); return r; }
-  return { get, put, esc, key, join, call, toast, copy, nice, lock, office, photos, log, inside, home, HOME, arrive };
+  return { get, put, esc, key, join, call, toast, copy, nice, lock, office, photos, pics, log, inside, home, HOME, arrive };
 })();

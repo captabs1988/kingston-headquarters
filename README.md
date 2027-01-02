@@ -8,7 +8,7 @@ It asks once: **Owner, Staff or Vendor?** The phone remembers the answer. The ho
 |---|---|
 | Owner | Live log of everything: briefings, daily reports, toilets, cleaning with photos, supplies, arrivals, vendor messages, edits. Read only |
 | Staff | Checklist, Cleaning, To do, Owners, Record |
-| Vendor | Log in and out, cleaning log, tell us (with or without a name), music |
+| Vendor | Tell us (with or without a name, up to 4 photos or videos), cleaning log, music |
 
 ## Staff buttons
 
@@ -19,7 +19,7 @@ It asks once: **Owner, Staff or Vendor?** The phone remembers the answer. The ho
 | Owners > My updates | Drafts and what you sent | `personal-assistant/index.html` |
 | Owners > Live log | Exactly what the owners see | `owners/` here |
 | Owners > Vendors | Vendor messages. Only you see them until you tap Send to owners. Also the vendors' link and music buttons | `vendors/` here |
-| Who is here | Staff and vendors, arrived and left | `here/` here |
+| Who is here | Site staff, arrived and left | `here/` here |
 | Checklist | Daily Checklist. Shows ! when an alarm or a toilet report is waiting | `Kingston/index.html` |
 | Cleaning | Cleaning app | `Kingston/cleaning.html` |
 
@@ -30,6 +30,7 @@ Open one screen directly: add `#record`, `#checklist`, `#cleaning`, `#todo`, `#o
 `script/Code.gs` is one new script. Set-up steps and a copy button: https://captabs1988.github.io/kingston-headquarters/script/
 
 - It only reads the checklist, toilet, cleaning and briefing sheets. Those scripts stay as they are.
+- Photos and videos from vendors go in parts into the Drive folder **6. Vendor messages**. Owners can open them only after the message was sent to them.
 - It writes two sheets of its own: **Kingston Headquarters** (vendor messages, arrivals) and **Cleaning reports** (made again every night).
 - Each door has its own private link with its own code. `newCodes` in the script changes the owners' and vendors' codes.
 
